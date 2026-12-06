@@ -1,0 +1,277 @@
+'use strict';
+/* Human-readable scholarly collections & SQLite table browser. */
+const IntegratedViews=(()=>{
+ const L=()=>LocalDataPlatform,E=v=>L().esc(v),A=(p,args)=>L().api(p,args),S=()=>L().state;
+ const names={experts:'外审专家',benchmarks:'海外对标学者',benchmark_articles:'海外对标学者'};
+ const descriptions={experts:'按姓名、任职单位、国家与地区或研究领域查找。',benchmarks:'查看任职情况、长聘依据与收录的发表记录。',benchmark_articles:'按学者、论文题名、发表刊物或年份检索发表记录。'};
+ const url=v=>/^https?:\/\//i.test(String(v||''))?String(v):'';
+ const recordLink=(db,r)=>'#record/'+db+'/'+encodeURIComponent(r._id);
+ const catalogCrumb=label=>label==='资料目录'?'<p class="breadcrumb"><a href="#home">首页</a> / 资料目录</p>':`<p class="breadcrumb"><a href="#home">首页</a> / <a href="#catalog">资料目录</a> / ${E(label)}</p>`;
+ const directoryCrumb=db=>`<p class="breadcrumb"><a href="#home">首页</a> / ${db==='experts'?'外审专家':'海外对标学者'}</p>`;
+ const detailCrumb=db=>db==='benchmark_articles'?'<p class="breadcrumb"><a href="#home">首页</a> / <a href="#benchmarks">海外对标学者</a> / 发表详情</p>':db==='benchmarks'?'<p class="breadcrumb"><a href="#home">首页</a> / <a href="#benchmarks">海外对标学者</a> / 学者详情</p>':'<p class="breadcrumb"><a href="#home">首页</a> / <a href="#experts">外审专家</a> / 专家详情</p>';
+ const nonempty=v=>String(v??'').trim()!=='';
+ const searchIcon='<span class="editorial-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></span>';
+ const fmtNum=n=>Number(n||0).toLocaleString('en-US');
+
+ const RAW_CODE_RE=/\b(?:PER|BAR|WRK|BPR|EXP|SRC|TRK|REC|AWD|PRJ|SAP|EMP|CEV|POL|INS|EDU|ADV|HYP|REL|SUP|WID|RC|RD|DQI)-[A-Za-z0-9_-]+\b|\b(?:EX|NB)\d+\b/g;
+ const PURE_CODE_RE=/^(?:(?:PER|BAR|WRK|BPR|EXP|SRC|TRK|REC|AWD|PRJ|SAP|EMP|CEV|POL|INS|EDU|ADV|HYP|REL|SUP|WID|RC|RD|DQI)-[A-Za-z0-9_-]+|(?:EX|NB)\d+)$/;
+ const ID_COL_RE=/(?:^|_)(?:id|pk|fk|key|sha256|hash)$/i;
+ const TECH_COLS=new Set(['_key','person_id','work_id','article_id','profile_id','record_pk','record_id','source_id','source_record_id','related_id','original_id','original_expert_id','original_record_id','candidate_id','decision_id','issue_id','log_id','supplement_id','segment_id','relationship_id','employment_id','career_event_id','policy_id','summary_id','readme_id','hyperlink_id','sha256','source_row']);
+ const FALLBACK_LABELS={
+  work_title:'成果名称',title:'成果名称',title_raw:'题名',award_name:'奖项名称',project_name:'项目名称',
+  author_name:'学者姓名',teacher_name:'教师姓名',name:'姓名',name_raw:'姓名',
+  institution:'任职单位',institution_name:'机构名称',institution_raw:'任职单位',department:'院系',department_raw:'院系',
+  journal:'刊物',publisher_or_source:'刊物或来源',pub_year:'年份',year_raw:'年份',year_start:'起始年份',year_end:'结束年份',
+  fixed_quartile:'JCR 分区',ssci:'SSCI 收录',scie:'SCIE 收录',
+  main_included:'统计纳入',author_order_category:'作者顺位',author_count_scope:'作者计数口径',
+  ap_stage:'助理→普通副阶段',at_stage:'助理→长聘副阶段',af_stage:'普通副→正教授阶段',tf_stage:'长聘副→正教授阶段',
+  role_raw:'承担角色或署名',authors_or_role_raw:'作者或角色',publisher_or_body_raw:'来源或授奖机构',
+  approval_no:'批准号或卷期',work_subtype:'成果细类',work_type:'成果类型',
+  award_level:'奖励级别',award_grade:'奖励等级',granting_body:'授奖机构',project_source:'项目来源',
+  organization:'任职机构',role_title:'担任职务',period_raw:'起止时间',
+  admission_category:'准入类别',direct_tenure_basis:'长聘依据',current_title:'职称职务',current_title_raw:'职称职务',
+  homepage_url:'官网主页',public_url:'公开链接',source_use:'资料用途',source_table:'来源分类',
+  event_type:'职业阶段事件',event_date_raw:'记录日期',check_name:'检查项',detail:'说明'
+ };
+ const HEADING_PRIORITY=['work_title','title','title_raw','award_name','project_name','organization','name','name_raw','author_name','teacher_name','student_name','appointment_title','institution_name','institution','institution_raw','description','topic','source_sheet'];
+ const PRIMARY_TABLE_ROUTES={teacher_profile:'#faculty',teacher_record:'#works',expert_profile:'#experts',benchmark_profile:'#benchmarks',benchmark_article:'#benchmark_articles'};
+
+ function stripCodes(text){return String(text??'').replace(RAW_CODE_RE,'').replace(/\s{2,}/g,' ').trim();}
+ function isTechField(f,d){
+  if(Array.isArray(d?.id_fields)&&d.id_fields.includes(f))return true;
+  if(Array.isArray(d?.display_fields)&&d.display_fields.includes(f))return false;
+  return TECH_COLS.has(f)||ID_COL_RE.test(f);
+ }
+ function fieldLabel(f,d){
+  const raw=d?.labels?.[f];
+  if(raw&&raw!==f&&raw!==f.replace(/_/g,' '))return raw;
+  return FALLBACK_LABELS[f]||raw||f;
+ }
+
+ function passage(v,keys){const present=keys.filter(k=>nonempty(v[k]));return present.length?present.map(k=>`<div class="collection-passage"><h3>${E(k)}</h3><p>${E(v[k])}</p></div>`).join(''):'<p class="collection-empty">此项暂未登记。</p>';}
+ function pairsPassage(pairs){const present=pairs.filter(([,val])=>nonempty(val));return present.length?present.map(([label,val])=>`<div class="collection-passage"><h3>${E(label)}</h3><p>${E(val)}</p></div>`).join(''):'<p class="collection-empty">此项暂未登记。</p>';}
+
+ function sortSelect(db,d){
+  if(!Array.isArray(d?.sort_options)||!d.sort_options.length)return '';
+  const state=S(),active=d.sort||state.sorts?.[db]||d.sort_options[0].id;
+  return `<select name="sort" aria-label="排序方式">${d.sort_options.map(o=>`<option value="${E(o.id)}" ${active===o.id?'selected':''}>${E(o.label)}</option>`).join('')}</select>`;
+ }
+ function currentSortLabel(db,d){
+  if(!Array.isArray(d?.sort_options)||!d.sort_options.length)return '';
+  const state=S(),active=d.sort||state.sorts?.[db]||d.sort_options[0].id;
+  return (d.sort_options.find(o=>o.id===active)||d.sort_options[0])?.label||'';
+ }
+ function matchScopeBar(db,d){
+  const state=S();
+  if(!String(state.queries?.[db]||'').trim()||!d?.match_counts||typeof d.match_counts!=='object')return '';
+  const active=d.match||state.matches?.[db]||'all',mc=d.match_counts;
+  return `<div class="match-scope-bar" role="group" aria-label="成果归属范围"><button type="button" class="match-scope-tab${active==='all'?' is-active':''}" aria-pressed="${active==='all'}" data-integrated="match-scope" data-db="${E(db)}" data-match="all">全部相关 (${fmtNum(mc.all)})</button><button type="button" class="match-scope-tab${active==='owner'?' is-active':''}" aria-pressed="${active==='owner'}" data-integrated="match-scope" data-db="${E(db)}" data-match="owner">本人名下成果 (${fmtNum(mc.owner)})</button><button type="button" class="match-scope-tab${active==='mention'?' is-active':''}" aria-pressed="${active==='mention'}" data-integrated="match-scope" data-db="${E(db)}" data-match="mention">其他记录提及 (${fmtNum(mc.mention)})</button></div>`;
+ }
+ function matchBadge(r){
+  if(r?._match_kind==='owner')return '<span class="match-kind-badge match-kind-owner">本人名下</span>';
+  if(r?._match_kind==='mention')return `<span class="match-kind-badge match-kind-mention">${r._match_field?'提及 · '+E(r._match_field):'正文提及'}</span>`;
+  return '';
+ }
+
+ function articleBadges(v,r){
+  const tags=[matchBadge(r)].filter(Boolean);
+  const qm=String(v['原分区']||'').match(/\b(Q[1-4])\b/i);
+  if(qm)tags.push(`<span class="card-badge card-badge-quartile">${E(qm[1].toUpperCase())}</span>`);
+  if(v['SSCI']==='是')tags.push('<span class="card-badge">SSCI</span>');
+  else if(v['SCIE']==='是')tags.push('<span class="card-badge">SCIE</span>');
+  return tags.join('');
+ }
+ const STAGE_SKIP_RE=/^(?:0|false|no|否|无|不适用|n\/a|-|—)$/i;
+ const STAGE_OUTSIDE_RE=/窗口外|未形成|无确定窗口|无可确定窗口|无窗口|不计|排除|未晋升|尚未取得|待核|缺失|未知|非本阶段|晋升后|入职前|未适用|不在窗口/;
+ function meaningfulStages(v){
+  const defs=[['AP阶段','助理→副教授'],['AT阶段','助理→长聘'],['AF阶段','副升正'],['TF阶段','副升正']];
+  const seen=new Set(),out=[];
+  for(const [field,shortLabel] of defs){
+   const raw=stripCodes(v[field]||'');
+   if(!raw||STAGE_SKIP_RE.test(raw)||STAGE_OUTSIDE_RE.test(raw))continue;
+   if(seen.has(shortLabel))continue;
+   seen.add(shortLabel);
+   out.push(/同年|不确定|待定|边界/.test(raw)?`${shortLabel}（同年待定）`:shortLabel);
+  }
+  return out;
+ }
+ function formatMainIncluded(raw){
+  const s=stripCodes(raw);
+  if(!s)return '';
+  if(/^(?:1|true|yes|是|计入|纳入|计入主统计|纳入主统计)$/i.test(s))return '纳入主统计';
+  if(/^(?:0|false|no|否|不计入|不纳入|不计入主统计|不纳入主统计)$/i.test(s))return '不纳入主统计';
+  if(s.includes('不计')||s.includes('不纳入')||s.includes('排除'))return s.startsWith('不纳入主统计')?s:`不纳入主统计（${s}）`;
+  if(s.includes('计入')||s.includes('纳入'))return s.startsWith('纳入主统计')?s:`纳入主统计（${s}）`;
+  return s;
+ }
+ function formatIndexing(v){
+  const ssci=String(v['SSCI']||'').trim(),scie=String(v['SCIE']||'').trim();
+  if(ssci==='是'&&scie==='是')return 'SSCI、SCIE 收录';
+  if(ssci==='是')return 'SSCI 收录';
+  if(scie==='是')return 'SCIE 收录';
+  if(ssci==='否'&&scie==='否')return '未收录于 SSCI / SCIE';
+  return [ssci?`SSCI：${ssci}`:'',scie?`SCIE：${scie}`:''].filter(Boolean).join('；');
+ }
+ function formatStageDetail(raw){
+  const s=stripCodes(raw);
+  if(!s)return '';
+  if(/^(?:1|true|yes|是|窗口内|确定窗口内|计入)$/i.test(s))return '计入该晋升阶段窗口';
+  if(/^(?:0|false|no|否)$/i.test(s))return '不在该晋升阶段窗口';
+  return s;
+ }
+
+ function entry(db,r){
+  const v=L().displayValues(r.values);
+  if(db==='benchmark_articles'){
+   const badges=articleBadges(v,r);
+   const scholar=v['姓名']?(v['任职单位']?`${v['姓名']}（${v['任职单位']}）`:v['姓名']):(v['任职单位']||'');
+   const subLine=[scholar,v['刊物'],v['年份']].filter(Boolean).join(' · ')||'发表信息未登记';
+   const authorOrder=stripCodes(v['作者顺序类别']||'');
+   const stages=meaningfulStages(v);
+   const footTags=[...(authorOrder?[authorOrder]:[]),...stages];
+   return `<article class="collection-entry editorial-card editorial-card-wide"><div class="editorial-card-body"><div class="alumni-entry-heading"><h2><a href="${recordLink(db,r)}">${E(v['成果名称']||'成果名称未登记')}</a></h2><span class="card-badges">${badges}<a class="alumni-entry-arrow" href="${recordLink(db,r)}" aria-label="查看详情">↗</a></span></div><p class="collection-affiliation">${E(subLine)}</p></div><div class="editorial-card-foot article-card-foot"><div class="article-foot-tags">${footTags.length?footTags.map(t=>`<span class="article-stage-chip">${E(t)}</span>`).join(''):`<span class="card-provenance">${E(formatMainIncluded(v['原统计纳入'])||'已收录发表记录')}</span>`}</div><a class="text-link" href="${recordLink(db,r)}">查看详情 →</a></div></article>`;
+  }
+  const sub=[v['职称职务'],v['国家与地区'],v['院系']].filter(Boolean).join(' · ');
+  const footParts=[];
+  if(v['专业领域'])footParts.push(`<p class="collection-research"><span>研究领域</span>${E(v['专业领域'])}</p>`);
+  if(v['准入类别'])footParts.push(`<p class="collection-position"><span>准入类别</span>${E(stripCodes(v['准入类别'])||v['准入类别'])}</p>`);
+  const mBadge=matchBadge(r);
+  return `<article class="collection-entry editorial-card"><div class="editorial-card-body"><div class="alumni-entry-heading"><h2><a href="${recordLink(db,r)}">${E(v['姓名']||'姓名未登记')}</a></h2><span class="card-badges">${mBadge}<a class="alumni-entry-arrow" href="${recordLink(db,r)}" aria-label="查看详情">↗</a></span></div><p class="collection-affiliation">${E(v['任职单位']||'任职单位未登记')}</p>${sub?`<p class="collection-position">${E(sub)}</p>`:''}</div>${footParts.length?`<div class="editorial-card-foot">${footParts.join('')}</div>`:''}</article>`;
+ }
+
+ function formatCareerDate(raw){
+  const s=stripCodes(raw);
+  if(!s)return '日期未登记';
+  const parts=s.split(/[；;]+/).map(x=>x.trim()).filter(Boolean);
+  return parts.length===2?`${parts[0]} 至 ${parts[1]}`:parts.join(' · ');
+ }
+ function renderCareerEvent(c){
+  const titleText=stripCodes(c.event_type)||c.event_type||'职业阶段事件';
+  const dateText=formatCareerDate(c.event_date_raw);
+  const rawStatus=stripCodes(c.status||'');
+  const isShortPrecision=/^[年月日]$/.test(rawStatus);
+  const precisionBadge=isShortPrecision?`<span class="career-precision-badge">精度：${E(rawStatus)}</span>`:'';
+  const statusNote=(!isShortPrecision&&rawStatus)?`<p class="career-status-note">${E(rawStatus)}</p>`:'';
+  return `<article class="career-event-item"><h3 class="career-event-title">${E(titleText)}</h3><div class="career-event-meta"><span class="career-event-date">${E(dateText)}</span>${precisionBadge}</div>${statusNote}</article>`;
+ }
+
+ async function directory(db){
+  const state=S(),q=state.queries?.[db]||'';
+  const params={database:db,query:q,category:state.categories?.[db]||'',page:state.pages?.[db]||1,...(state.sorts?.[db]?{sort:state.sorts[db]}:{}),...(q&&state.matches?.[db]?{match:state.matches[db]}:{})};
+  const d=await A('records',params);state.pages[db]=d.page;
+  const category=d.categories.length?`<select name="category" aria-label="${db==='experts'?'职称类别':'准入类别'}"><option value="">全部${db==='experts'?'职称':'类别'}</option>${d.categories.map(x=>`<option ${state.categories[db]===x?'selected':''}>${E(x)}</option>`).join('')}</select>`:'';
+  const isWide=db==='benchmark_articles',isBmGroup=db==='benchmarks'||db==='benchmark_articles',sortLabel=currentSortLabel(db,d);
+  const dbs=S().catalog?.databases||[];
+  const curMeta=dbs.find(x=>x.id===db),bmMeta=dbs.find(x=>x.id==='benchmarks'),artMeta=dbs.find(x=>x.id==='benchmark_articles');
+  const viewTabs=isBmGroup?`<nav class="benchmark-view-tabs" aria-label="海外对标学者视图切换"><a class="benchmark-view-tab${db==='benchmarks'?' is-active':''}" href="#benchmarks"${db==='benchmarks'?' aria-current="page"':''}><strong>对标学者</strong>${bmMeta?`<span class="benchmark-tab-count">${fmtNum(bmMeta.count)} 人</span>`:''}</a><a class="benchmark-view-tab${db==='benchmark_articles'?' is-active':''}" href="#benchmark_articles"${db==='benchmark_articles'?' aria-current="page"':''}><strong>发表记录</strong>${artMeta?`<span class="benchmark-tab-count">${fmtNum(artMeta.count)} 篇</span>`:''}</a></nav>`:'';
+  const countUnit=db==='benchmarks'?'人':db==='benchmark_articles'?'篇':'条';
+  return `<div class="page-width inner-page collection-page">${directoryCrumb(db)}<header class="collection-heading"><div><h1>${names[db]}</h1><p>${descriptions[db]}</p></div>${curMeta?`<p class="directory-count">当前收录 <strong>${fmtNum(curMeta.count)}</strong> ${countUnit}</p>`:''}</header>${viewTabs}<form id="local-directory-search" data-db="${db}" class="collection-search editorial-search-bar">${searchIcon}<input name="query" aria-label="资料关键词" placeholder="${db==='benchmark_articles'?'学者姓名、论文题名、刊物或年份':'姓名、任职单位、研究领域'}" value="${E(q)}">${category}${sortSelect(db,d)}<button class="primary">查找</button></form>${matchScopeBar(db,d)}<div class="collection-results directory-status-bar"><p>共 ${fmtNum(d.total)} 条匹配资料</p><span>${sortLabel?E(sortLabel)+' · ':''}第 ${d.page} / ${d.pages} 页</span></div><div class="collection-list editorial-card-grid${isWide?' editorial-card-stack':''}">${d.records.map(r=>entry(db,r)).join('')||'<p class="empty-state">没有符合条件的资料，请调整关键词。</p>'}</div><div class="editorial-pagination">${L().pager(d,db)}</div><details class="collection-source"><summary>资料来源</summary><p>数据文件：${E(S().catalog.integrated.file)}。各记录原工作表及行号见详情页。</p></details></div>`;
+ }
+
+ function detail(db,d){
+  const r=d.record,v=L().displayValues(r.values),article=db==='benchmark_articles';
+  const missing=Object.entries(r.values).filter(([k,x])=>k!=='直接长聘依据'&&['searched_unconfirmed','pending'].includes(L().fieldState(x)));
+  const links=['官方主页','个人简历','发表依据链接','交流依据链接'].filter(k=>url(v[k]));
+  let mainHtml='';
+  if(article){
+   const pubPairs=[['学者姓名',v['姓名']],['任职单位',v['任职单位']],['发表年份',v['年份']],['发表刊物',v['刊物']],['JCR 分区',v['原分区']],['SSCI / SCIE 收录',formatIndexing(v)]];
+   const statPairs=[['统计纳入状态',formatMainIncluded(v['原统计纳入'])],['作者顺位',stripCodes(v['作者顺序类别']||'')],['作者计数口径',stripCodes(v['作者数量口径']||'')],['助理→普通副阶段',formatStageDetail(v['AP阶段'])],['助理→长聘副阶段',formatStageDetail(v['AT阶段'])],['普通副→正教授阶段',formatStageDetail(v['AF阶段'])],['长聘副→正教授阶段',formatStageDetail(v['TF阶段'])]];
+   mainHtml=`${pubPairs.some(([,x])=>nonempty(x))?`<section class="collection-section"><h2>发表与收录信息</h2>${pairsPassage(pubPairs)}</section>`:''}${statPairs.some(([,x])=>nonempty(x))?`<section class="collection-section"><h2>署名与晋升阶段口径</h2>${pairsPassage(statPairs)}</section>`:''}`;
+  }else{
+   const blocks=db==='experts'?[['研究与发表',['专业领域','发表依据']],['学术任职',['学术称号','学术任职']],['交流记录',['大陆交流标记','港澳台活动','交流依据']],['补充说明',['备注']]]:[['任职与准入依据',['职称职务','准入类别']]];
+   mainHtml=blocks.filter(([,ks])=>ks.some(k=>nonempty(v[k]))).map(([h,ks])=>`<section class="collection-section"><h2>${h}</h2>${passage(v,ks)}</section>`).join('');
+  }
+  const subLine=article?[v['刊物'],v['年份']].filter(Boolean).join(' · '):[v['院系'],v['职称职务'],v['国家与地区']].filter(Boolean).join(' · ');
+  const affilLine=article?[v['姓名'],v['任职单位']].filter(Boolean).join(' · '):v['任职单位'];
+  return `<div class="page-width inner-page collection-page">${detailCrumb(db)}<header class="collection-heading"><div><h1>${E(article?v['成果名称']:v['姓名'])}</h1><p class="collection-affiliation">${E(affilLine||'')}</p>${subLine?`<p>${E(subLine)}</p>`:''}</div><a class="secondary" href="#${db}">${article?'返回发表记录':'返回名录'}</a></header><div class="collection-profile"><div class="collection-main">${mainHtml}${(d.career_events||[]).length?`<section class="collection-section"><h2>职业阶段记录</h2><div class="career-timeline">${d.career_events.map(renderCareerEvent).join('')}</div></section>`:''}${d.article_count?`<section class="collection-section"><div class="section-head-inline"><h2>代表发表记录</h2><span class="section-count-badge">共 ${fmtNum(d.article_count)} 条</span></div><div class="nested-article-stack">${d.articles.map(a=>entry('benchmark_articles',a)).join('')}</div><a class="text-link" href="#benchmark_articles" data-integrated="author" data-name="${E(v['姓名'])}">查找该姓名的全部发表记录 →</a></section>`:''}</div><aside class="collection-aside"><div class="aside-group"><h2>资料修订</h2><button class="secondary archive-action-btn" data-integrated="revise" data-db="${E(db)}" data-id="${E(r._id)}">提出有来源的修订</button>${missing.length?`<p class="collection-use-note">待补充核实：${missing.map(([k])=>E(k)).join('、')}。</p><details><summary>原库检索备注</summary>${missing.map(([k,x])=>`<p>${E(k)}：${E(x)}</p>`).join('')}</details>`:''}</div>${db==='benchmarks'?`<div class="aside-group"><h2>长聘核查</h2><p class="tenure-status-line">长聘依据状态：${E(r.values['直接长聘依据']||'未登记')}</p></div>`:''}<div class="aside-group"><h2>资料依据</h2>${links.map(k=>`<p><a class="text-link" href="${E(url(v[k]))}" target="_blank" rel="noopener noreferrer">${E(k)} ↗</a></p>`).join('')}${(d.references||[]).length?`<details class="collection-source"><summary>原库参考链接 · ${d.references.length} 条</summary>${d.references.filter(x=>url(x.public_url)).map(x=>`<p><a class="text-link" href="${E(url(x.public_url))}" target="_blank" rel="noopener noreferrer">${E(x.source_use||x.source_table)}</a></p>`).join('')}</details>`:''}<p>原工作表：${E(r._sheet)}</p><p>原表位置：第 ${E(r._row)} 行</p><details><summary>内部编号与来源文件</summary><p>记录：${E(r._id)}</p>${r._person_id?`<p>人员：${E(r._person_id)}</p>`:''}${r.values['原记录编号']?`<p>原记录：${E(r.values['原记录编号'])}</p>`:''}${r._source_id?`<p>来源：${E(r._source_id)}</p>`:''}<p>${E(S().catalog.integrated.file)}</p></details></div></aside></div></div>`;
+ }
+
+ const adminGroups=[['review','核对与裁定'],['provenance','来源与版本']];
+ async function overview(){
+  const d=await A('integrated');
+  const coreTables=d.tables.filter(t=>t.group==='core');
+  return `<div class="page-width inner-page collection-page">${catalogCrumb('资料目录')}<header class="collection-heading"><div><h1>全部资料目录</h1><p>仅供项目负责人与管理员核查底层数据表与字段结构使用。</p></div></header><nav class="collection-main-links" aria-label="核心资料库">${S().catalog.databases.filter(x=>x.available).map(x=>`<a class="catalog-primary-card" href="#${E(x.id)}"><div class="home-collection-top"><strong>${E(x.label)}</strong><span class="catalog-card-count">${fmtNum(x.count)}<em>条</em></span></div></a>`).join('')}</nav><section class="catalog-group catalog-core-section" id="catalog-core"><div class="section-head-inline"><h2>业务资料分表</h2><span class="section-count-badge">${coreTables.length} 张表</span></div><ul>${coreTables.map(t=>{const href=PRIMARY_TABLE_ROUTES[t.id]||('#catalog/'+E(t.id));return `<li><a href="${href}">${E(t.label)}</a><span>${fmtNum(t.count)} 条</span></li>`;}).join('')}</ul></section>${d.alumni_notice?`<p class="collection-version-note">${E(d.alumni_notice)}</p>`:''}<details class="catalog-admin-details"><summary>后台核对表、字段说明与数据维护（管理员参考）</summary><div class="catalog-admin-body"><div class="catalog-admin-toolbar"><span>系统管理入口：</span><a class="text-link" href="#data">数据维护与审核 →</a><a class="text-link" href="#updates">数据源与版本 →</a><a class="text-link" href="#capabilities">功能与连接状态 →</a></div>${adminGroups.map(([id,label])=>{const list=d.tables.filter(t=>t.group===id);return list.length?`<section class="catalog-group" id="catalog-${id}"><div class="section-head-inline"><h2>${label}</h2><span class="section-count-badge">${list.length} 张表</span></div><ul>${list.map(t=>`<li><a href="#catalog/${E(t.id)}">${E(t.label)}</a><span>${fmtNum(t.count)} 条</span></li>`).join('')}</ul></section>`:'';}).join('')}${(d.documentation||[]).map(doc=>`<details class="collection-source"><summary>数据说明：${E(doc.file)}</summary><pre class="collection-documentation">${E(doc.text)}</pre></details>`).join('')}<div class="collection-source"><p>整合库版本 ${E(d.schema_version)} · ${E(d.file)}</p>${d.archive_policy?`<p>${E(d.archive_policy)}</p>`:''}${d.raw_layer?`<p>${E(d.raw_layer)}</p>`:''}${d.sha256?`<p>来源指纹：${E(d.sha256)}</p>`:''}</div></div></details></div>`;
+ }
+
+ function rowHeading(row,d){
+  for(const k of HEADING_PRIORITY){
+   if(nonempty(row[k])&&!PURE_CODE_RE.test(String(row[k]).trim()))return String(row[k]).trim();
+  }
+  for(const [k,v] of Object.entries(row)){
+   if(!isTechField(k,d)&&nonempty(v)&&!PURE_CODE_RE.test(String(v).trim()))return String(v).trim();
+  }
+  return d?.label?`${d.label}记录`:'记录详情';
+ }
+ function rowSummaryPairs(row,d,headingText){
+  const candidates=Array.isArray(d?.display_fields)&&d.display_fields.length
+   ?d.display_fields.filter(f=>Object.hasOwn(row,f))
+   :Object.keys(row).filter(f=>!isTechField(f,d)&&f!==d?.key);
+  const out=[];
+  for(const f of candidates){
+   const raw=String(row[f]??'').trim();
+   if(!raw||PURE_CODE_RE.test(raw)||raw===headingText)continue;
+   out.push([fieldLabel(f,d),stripCodes(raw)||raw]);
+   if(out.length>=4)break;
+  }
+  return out;
+ }
+
+ async function browse(table,id){
+  const state=S(),key='core_'+table,d=await A('integrated-records',{table,query:id?'':state.queries[key]||'',page:id?1:(state.pages[key]||1),...(id?{id}:{})});if(!id)state.pages[key]=d.page;
+  const form=id?'':`<form id="integrated-search" data-table="${E(table)}" class="collection-search editorial-search-bar">${searchIcon}<input name="query" aria-label="检索${E(d.label)}" value="${E(state.queries[key]||'')}" placeholder="在此资料中查找关键词"><button class="primary">查找</button></form>`;
+  function renderRow(row){
+   const headingText=rowHeading(row,d);
+   if(!id){
+    const summary=rowSummaryPairs(row,d,headingText);
+    const href=`#catalog/${E(table)}/${encodeURIComponent(row[d.key])}`;
+    return `<article class="catalog-record editorial-card editorial-card-wide"><div class="editorial-card-body"><div class="alumni-entry-heading"><h2><a href="${href}">${E(headingText.slice(0,140))}</a></h2><a class="alumni-entry-arrow" href="${href}" aria-label="查看详情">↗</a></div>${summary.length?`<p class="catalog-summary-line">${summary.map(([lbl,val])=>`<span><strong>${E(lbl)}：</strong>${E(val.slice(0,120))}</span>`).join(' · ')}</p>`:''}</div></article>`;
+   }
+   const nonEmptyEntries=Object.entries(row).filter(([,v])=>nonempty(v));
+   const readable=nonEmptyEntries.filter(([f])=>!isTechField(f,d));
+   const tech=nonEmptyEntries.filter(([f])=>isTechField(f,d));
+   const mainEntries=readable.length?readable:nonEmptyEntries;
+   const hiddenTech=readable.length?tech:[];
+   const dlHtml=entries=>`<dl class="catalog-fields">${entries.map(([f,v])=>{const s=String(v),wide=s.length>42||s.includes('\n');return `<div${wide?' class="kv-wide"':''}><dt>${E(fieldLabel(f,d))}</dt><dd>${E(s)}</dd></div>`;}).join('')}</dl>`;
+   return `<article class="catalog-record catalog-record-sheet"><h2>${E(headingText)}</h2>${mainEntries.length?dlHtml(mainEntries):'<p class="collection-empty">暂无可显示的字段内容。</p>'}${hiddenTech.length?`<details class="record-empty-fields"><summary>内部编号与来源定位（${hiddenTech.length} 项）</summary>${dlHtml(hiddenTech)}</details>`:''}</article>`;
+  }
+  return `<div class="page-width inner-page collection-page">${catalogCrumb(d.label)}<header class="collection-heading"><div><h1>${E(d.label)}</h1><p>${id?'分表记录详情':`共 ${fmtNum(d.total)} 条记录`}</p></div><a class="secondary" href="${id?'#catalog/'+E(table):'#catalog'}">${id?'返回列表':'返回目录'}</a></header>${form}${!id?`<div class="directory-status-bar"><p>共 ${fmtNum(d.total)} 条记录</p><span>第 ${d.page} / ${d.pages} 页</span></div>`:''}${table==='alumni_profile'||table==='education_segment'||table==='advisor_relationship'?`<p class="collection-version-note">${E(S().catalog.integrated.alumni_notice)}</p>`:''}${d.hidden_fields?'<p class="collection-use-note collection-banner-note">敏感个人信息字段已按规范隐藏。</p>':''}<div class="catalog-records${id?' catalog-detail-mode':' editorial-card-grid editorial-card-stack'}">${d.rows.map(renderRow).join('')||'<p class="empty-state">没有符合条件的记录。</p>'}</div>${id?'':`<div class="editorial-pagination"><div class="search-controls pager-controls"><button class="secondary" data-integrated="page" data-table="${E(table)}" data-page="${d.page-1}" ${d.page<=1?'disabled':''}>上一页</button><span>第 ${d.page} / ${d.pages} 页 · 共 ${fmtNum(d.total)} 条</span><button class="secondary" data-integrated="page" data-table="${E(table)}" data-page="${d.page+1}" ${d.page>=d.pages?'disabled':''}>下一页</button></div></div>`}</div>`;
+ }
+
+ let revisionRecord=null;
+ async function propose(body){const r=await fetch('/api/data/proposals',{method:'POST',headers:{'Content-Type':'application/json','X-PKU-Workbench':'1'},credentials:'same-origin',body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'修订未提交');return d;}
+ async function revise(db,id){
+  const fresh=await A('catalog');const d=await A('record',{database:db,id});
+  revisionRecord={db,row:d.record,version:fresh.databases.find(x=>x.id===db).sha256};
+  const excluded=['姓名','人员类别','国家与地区','职称类别','大陆交流标记','港澳台活动','备注','准入类别','原记录编号','原统计纳入','原分区','SSCI','SCIE','作者顺序类别','作者数量口径','AP阶段','AT阶段','AF阶段','TF阶段'];
+  const fields=db==='benchmark_articles'
+   ?['成果名称','年份','刊物'].filter(k=>Object.hasOwn(d.record.values,k))
+   :Object.keys(d.record.values).filter(k=>!excluded.includes(k));
+  document.getElementById('dialog-title').textContent='提出资料修订';
+  document.getElementById('dialog-body').innerHTML=`<form id="integrated-revision"><p>公开职业资料需附官方来源及核查日期；经审核确认后生效。</p><label>办理内容<select name="kind"><option value="field_update">提出字段修订</option><option value="source_check">记录官网核查：原值一致</option></select></label><label>字段<select name="field">${fields.map(k=>`<option>${E(k)}</option>`).join('')}</select></label><p id="integrated-before"></p><label>建议内容<textarea name="after" required maxlength="20000"></textarea></label><label>官方来源与依据<textarea name="reason" required maxlength="8000" placeholder="https://… · 核查日期 YYYY-MM-DD · 身份匹配、任期与原文依据"></textarea></label><p id="integrated-revision-message" role="status"></p><button class="primary">提交待审核</button></form>`;
+  document.getElementById('dialog-actions').innerHTML='<button class="secondary" data-local="close">关闭</button>';
+  const f=document.getElementById('integrated-revision');
+  const before=()=>{document.getElementById('integrated-before').textContent='原值：'+(d.record.values[f.elements.field.value]||'未登记');if(f.elements.kind.value==='source_check'){f.elements.after.value=d.record.values[f.elements.field.value]||'';f.elements.after.readOnly=true;}else f.elements.after.readOnly=false;};
+  f.elements.field.addEventListener('change',before);f.elements.kind.addEventListener('change',before);before();
+  document.getElementById('dialog').showModal();
+ }
+ function bind(){
+  document.addEventListener('submit',async e=>{
+   if(e.target.id==='integrated-revision'){
+    e.preventDefault();const f=e.target,b=f.querySelector('button'),snapshot=revisionRecord;const data=new FormData(f);b.disabled=true;
+    try{await propose({kind:data.get('kind'),database:snapshot.db,record_id:snapshot.row._id,field:data.get('field'),before:snapshot.row.values[data.get('field')],after:data.get('after'),reason:data.get('reason'),version:snapshot.version});document.getElementById('dialog').close();location.hash='data';}catch(err){document.getElementById('integrated-revision-message').textContent=err.message;}finally{b.disabled=false;}
+    return;
+   }
+   if(e.target.id!=='integrated-search')return;
+   e.preventDefault();const table=e.target.dataset.table;S().queries['core_'+table]=new FormData(e.target).get('query');S().pages['core_'+table]=1;L().render();
+  });
+  document.addEventListener('click',async e=>{
+   const b=e.target.closest('[data-integrated]');if(!b)return;
+   if(b.dataset.integrated==='revise'){try{await revise(b.dataset.db,b.dataset.id);}catch(err){document.getElementById('dialog-title').textContent='读取提示';document.getElementById('dialog-body').textContent=err.message;document.getElementById('dialog').showModal();}return;}
+   if(b.dataset.integrated==='jump'){e.preventDefault();document.getElementById(b.dataset.target)?.scrollIntoView({behavior:'smooth'});}
+   else if(b.dataset.integrated==='page'){S().pages['core_'+b.dataset.table]=Number(b.dataset.page);L().render();window.scrollTo(0,0);}
+   else if(b.dataset.integrated==='match-scope'){(S().matches??={})[b.dataset.db]=b.dataset.match||'all';S().pages[b.dataset.db]=1;L().render();}
+   else if(b.dataset.integrated==='author'){S().queries.benchmark_articles=b.dataset.name;(S().categories??={}).benchmark_articles='';(S().matches??={}).benchmark_articles='owner';S().pages.benchmark_articles=1;}
+  });
+ }
+ return {directory,detail,overview,browse,entry,bind};
+})();

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#94070a">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="description" content="北京大学社会学系综合事务平台（纯静态界面演示版，全部人员与成果均为虚构样例）。">
+<title>社会学系综合事务平台 · 界面演示版</title>
+<link rel="stylesheet" href="final.css">
+<link rel="stylesheet" href="maintenance.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="business.css">
+<link rel="stylesheet" href="alumni.css">
+<link rel="stylesheet" href="faculty.css">
+<link rel="stylesheet" href="institutional.css">
+<link rel="stylesheet" href="static-demo.css">
+<script defer src="static-demo-api.js"></script>
+<script defer src="integrated.js"></script>
+<script defer src="business.js"></script>
+<script defer src="maintenance.js"></script>
+<script defer src="chat.js"></script>
+<script defer src="local-data.js"></script>
+<script defer src="privacy.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<div class="static-demo-banner" role="note">
+ <span class="static-demo-pill">界面演示版</span>
+ <span>当前为纯静态预览页面，全部人员、单位、成果与流程均为虚构样例（不含真实资料或外部 API 连接）；完整真实库检索、导出与模型起草请在本机或内网服务中运行。</span>
+</div>
+<header class="site-header">
+ <div class="header-inner">
+  <a class="brand" href="#home" aria-label="社会学系事务平台首页"><img src="assets/pku-logo-official.png" width="170" height="48" alt="北京大学 Peking University"><span class="brand-divider" aria-hidden="true"></span><span class="platform-name">社会学系综合事务平台</span></a>
+  <nav class="primary-nav" aria-label="主导航">
+   <a class="nav-control" href="#home" data-nav="home">首页</a>
+   <a class="nav-control" href="#guide" data-nav="guide">使用指南</a>
+   <details class="nav-menu"><summary class="nav-control" data-nav="database">资料库<span class="chevron" aria-hidden="true"></span></summary><div class="nav-popover"><a href="#faculty">系内教师数据库</a><a href="#alumni">系友数据库</a><a href="#experts">外审专家数据库</a><a href="#benchmarks">海外对标学者</a><a href="#works">学术成果</a></div></details>
+   <details class="nav-menu"><summary class="nav-control" data-nav="business">业务办理<span class="chevron" aria-hidden="true"></span></summary><div class="nav-popover"><a href="#business">新建材料任务</a><a href="#summary">成果汇总（标准制表）</a><a href="#forms">模板填报</a><a href="#report">报告写作</a><a href="#tasks">任务记录</a></div></details>
+   <a class="nav-control" href="#teaching" data-nav="teaching" hidden>教学安排</a>
+  </nav>
+  <div class="account-tools"><button class="notification" type="button" data-action="notifications" aria-label="查看近期事务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button type="button" class="account-label" data-action="settings">连接设置<span class="chevron" aria-hidden="true"></span></button></div>
+ </div>
+</header>
+<main id="main" tabindex="-1"><p class="loading-note">正在载入界面演示版…</p></main>
+<footer class="site-footer page-width"><span>北京大学社会学系综合事务平台 · 纯静态演示版（虚构样例）</span><a class="text-link footer-help-link" href="#guide">使用指南</a></footer>
+<dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-heading"><h2 id="dialog-title"></h2><button type="button" class="close-dialog" data-action="close" aria-label="关闭对话框">×</button></div><div id="dialog-body"></div><div id="dialog-actions" class="dialog-actions"></div></dialog>
+<div id="status" class="toast" role="status" aria-live="polite" hidden></div>
+<noscript><p class="page-width">请启用 JavaScript 使用北京大学社会学系综合事务平台演示版。</p></noscript>
+</body>
+</html>
