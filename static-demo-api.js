@@ -34,6 +34,64 @@
   return '其他职业';
  }
 
+ const EXPERT_TITLE_GROUPS = [
+  '教授（含主职兼任、Professeur）',
+  '副教授（含日本准教授、明确对应岗）',
+  '研究员／副研究员与研究机构职位（保留原称）',
+  '高级讲师、Reader 与法语教研岗（保留原称）',
+  '教学、实践与临床序列教授／副教授',
+  '兼任、访问及其他学术职称',
+ ];
+
+ function classifyExpertTitle(raw) {
+  const s = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const low = s.toLowerCase();
+  if (/高级讲师|法语原称/.test(s) || /senior lecturer|principal lecturer/.test(low) || (low.includes('reader') && !s.includes('官网明确'))) return EXPERT_TITLE_GROUPS[3];
+  if (/教学教授|教学副教授|教学岗位|教学序列|实践教授|实践副教授|临床教授|临床副教授/.test(s) || /instructional professor|teaching professor|practice professor|professor of the? ?practice|clinical (?:associate )?professor/.test(low)) return EXPERT_TITLE_GROUPS[4];
+  if (s.startsWith('教授') || s === '正教授' || low.startsWith('professeur')) return EXPERT_TITLE_GROUPS[0];
+  if (/助理教授|兼任教授|兼职教授|访问教授|客座教授|兼任副教授|兼职副教授|访问副教授|客座副教授/.test(s) || /assistant professor|(?:adjunct|visiting).*professor/.test(low)) return EXPERT_TITLE_GROUPS[5];
+  if (/研究员|研究員|副研究员|副研究員|研究岗位|研究机构/.test(s) || /research scientist|research fellow|research associate|senior researcher/.test(low)) {
+   if (/副教授|准教授/.test(s)) return EXPERT_TITLE_GROUPS[1];
+   if (s.includes('教授')) return EXPERT_TITLE_GROUPS[0];
+   return EXPERT_TITLE_GROUPS[2];
+  }
+  if (/副教授|准教授/.test(s)) return EXPERT_TITLE_GROUPS[1];
+  if (s.includes('教授')) return EXPERT_TITLE_GROUPS[0];
+  return EXPERT_TITLE_GROUPS[5];
+ }
+
+ const EXPERT_CONNECTION_GROUPS = [
+  '已确认大陆交流',
+  '仅港澳台活动参考',
+  '待核及其他涉华线索',
+  '本轮未检得',
+ ];
+
+ function classifyExpertConnection(recordOrRaw) {
+  const raw = typeof recordOrRaw === 'object' && recordOrRaw
+   ? String(recordOrRaw._connection_group || recordOrRaw.values?.['大陆交流标记'] || '').trim()
+   : String(recordOrRaw || '').trim();
+  if (!raw || raw === '本轮未检得') return EXPERT_CONNECTION_GROUPS[3];
+  if (EXPERT_CONNECTION_GROUPS.includes(raw)) return raw;
+  if (raw === '有公开活动依据' || raw.startsWith('已确认')) return EXPERT_CONNECTION_GROUPS[0];
+  if (/^(?:无|未|否|暂无)|无大陆|未见/.test(raw)) return EXPERT_CONNECTION_GROUPS[3];
+  if (raw.includes('港澳台')) return EXPERT_CONNECTION_GROUPS[1];
+  if (/待核|线索|涉华/.test(raw)) return EXPERT_CONNECTION_GROUPS[2];
+  return EXPERT_CONNECTION_GROUPS[3];
+ }
+
+ const PROJECT_ROLE_GROUPS = ['负责人', '参与人', '角色未注明'];
+
+ function classifyProjectRole(r) {
+  const vals = r?.values || {};
+  const raw = String(vals['核对后作者或角色'] || vals['作者/项目角色/任职职务'] || '').trim();
+  if (!raw) return '角色未注明';
+  if (/co[-\s]?pi(?![a-z0-9])|主要参与|参与人|参与|课题成员|项目成员|成员|主要参加|参加|主研/i.test(raw)) return '参与人';
+  if (/子课题负责|首席研究员|项目负责人|课题负责人|负责人|主持人|主持|首席|课题组长|总负责|独立承担|(?<![a-z0-9-])pi(?![a-z0-9])/i.test(raw)) return '负责人';
+  return '角色未注明';
+ }
+
  const FACULTY = [
   { _id: 'faculty:6', _row: 6, _sheet: '教师名录（演示）', _pkuRank: [0, 'linzhiyuan'], _py: 'linzhiyuan', values: { '教师': '林致远', '官网职称': '教授、博士生导师', '官网人员分类': '专任教师', '官网主页': 'https://example.org/pku-soc-demo/faculty/linzhiyuan' }, links: { '官网主页': 'https://example.org/pku-soc-demo/faculty/linzhiyuan' } },
   { _id: 'faculty:7', _row: 7, _sheet: '教师名录（演示）', _pkuRank: [0, 'shenzhixing'], _py: 'shenzhixing', values: { '教师': '沈知行', '官网职称': '教授、博士生导师', '官网人员分类': '专任教师', '官网主页': 'https://example.org/pku-soc-demo/faculty/shenzhixing' }, links: { '官网主页': 'https://example.org/pku-soc-demo/faculty/shenzhixing' } },
@@ -46,40 +104,44 @@
  const WORKS = [
   { _id: 'works:101', _row: 101, _sheet: '成果总表（演示）', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '论文', '年份': '2025', '时间原文/起止': '2025', '题名/项目/任职机构': '县域公共服务供给中的基层协商机制研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '《社会学研究（样例）》', '作者/项目角色/任职职务': '林致远、周清晏', '成果形式/类别': '期刊论文', '卷期页码/批准号': '2025年第2期，第42-64页', '发表或出版状态': '已发表' } },
   { _id: 'works:102', _row: 102, _sheet: '成果总表（演示）', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '著作', '年份': '2024', '时间原文/起止': '2024', '题名/项目/任职机构': '城乡转型与社区治理结构变迁（演示样例）', '刊物/出版社/项目来源/颁奖机构': '燕园学术出版社（虚构）', '作者/项目角色/任职职务': '林致远 著', '成果形式/类别': '学术专著', '卷期页码/批准号': 'ISBN 978-7-0000-0102-4', '发表或出版状态': '已出版' } },
-  { _id: 'works:103', _row: 103, _sheet: '成果总表（演示）', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2023', '时间原文/起止': '2023—2026', '题名/项目/任职机构': '数字时代基层社会协同治理的比较研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家社会科学基金重点项目（样例）', '作者/项目角色/任职职务': '主持', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-23ASH001', '发表或出版状态': '在研' } },
+  { _id: 'works:103', _row: 103, _sheet: '成果总表（演示）', _project_role: '负责人', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2023', '时间原文/起止': '2023—2026', '题名/项目/任职机构': '数字时代基层社会协同治理的比较研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家社会科学基金重点项目（样例）', '作者/项目角色/任职职务': '主持', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-23ASH001', '发表或出版状态': '在研' } },
   { _id: 'works:104', _row: 104, _sheet: '成果总表（演示）', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '获奖', '年份': '2024', '时间原文/起止': '2024', '题名/项目/任职机构': '城乡转型与社区治理结构变迁（演示样例）', '刊物/出版社/项目来源/颁奖机构': '高等学校人文社会科学优秀成果奖（样例）', '作者/项目角色/任职职务': '二等奖（第一完成人）', '成果形式/类别': '省部级奖项', '卷期页码/批准号': '2024年度', '发表或出版状态': '已授奖' } },
   { _id: 'works:105', _row: 105, _sheet: '成果总表（演示）', values: { '教师': '林致远', '官网人员分类': '专任教师', '成果类型': '社会任职', '年份': '2022', '时间原文/起止': '2022—2026', '题名/项目/任职机构': '中国社会治理研究会（虚构）', '刊物/出版社/项目来源/颁奖机构': '中国社会治理研究会（虚构）', '作者/项目角色/任职职务': '常务理事、学术委员会委员', '成果形式/类别': '学术团体任职', '卷期页码/批准号': '', '发表或出版状态': '在任' } },
   { _id: 'works:106', _row: 106, _sheet: '成果总表（演示）', values: { '教师': '沈知行', '官网人员分类': '专任教师', '成果类型': '论文', '年份': '2025', '时间原文/起止': '2025', '题名/项目/任职机构': '老龄化社区互助养老网络的演进路径（演示样例）', '刊物/出版社/项目来源/颁奖机构': '《社会发展评论（样例）》', '作者/项目角色/任职职务': '沈知行、林致远（第二作者）', '成果形式/类别': '期刊论文', '卷期页码/批准号': '2025年第1期，第18-37页', '发表或出版状态': '已发表' } },
-  { _id: 'works:107', _row: 107, _sheet: '成果总表（演示）', values: { '教师': '沈知行', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2024', '时间原文/起止': '2024—2027', '题名/项目/任职机构': '超大城市社区照护体系的社会学评估（演示样例）', '刊物/出版社/项目来源/颁奖机构': '教育部人文社会科学重点研究基地重大项目（样例）', '作者/项目角色/任职职务': '主持', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-24JJD009', '发表或出版状态': '在研' } },
+  { _id: 'works:107', _row: 107, _sheet: '成果总表（演示）', _project_role: '负责人', values: { '教师': '沈知行', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2024', '时间原文/起止': '2024—2027', '题名/项目/任职机构': '超大城市社区照护体系的社会学评估（演示样例）', '刊物/出版社/项目来源/颁奖机构': '教育部人文社会科学重点研究基地重大项目（样例）', '作者/项目角色/任职职务': '主持', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-24JJD009', '发表或出版状态': '在研' } },
   { _id: 'works:108', _row: 108, _sheet: '成果总表（演示）', values: { '教师': '苏明德', '官网人员分类': '专任教师', '成果类型': '论文', '年份': '2024', '时间原文/起止': '2024', '题名/项目/任职机构': '青年零工劳动者的职业流动与社会保障诉求（演示样例）', '刊物/出版社/项目来源/颁奖机构': '《社会（样例）》', '作者/项目角色/任职职务': '苏明德', '成果形式/类别': '期刊论文', '卷期页码/批准号': '2024年第4期，第95-119页', '发表或出版状态': '已发表' } },
   { _id: 'works:109', _row: 109, _sheet: '成果总表（演示）', values: { '教师': '周清晏', '官网人员分类': '专任教师', '成果类型': '论文', '年份': '2025', '时间原文/起止': '2025', '题名/项目/任职机构': '县域公共服务供给中的基层协商机制研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '《社会学研究（样例）》', '作者/项目角色/任职职务': '林致远、周清晏（通讯作者）', '成果形式/类别': '期刊论文', '卷期页码/批准号': '2025年第2期，第42-64页', '发表或出版状态': '已发表' } },
   { _id: 'works:110', _row: 110, _sheet: '成果总表（演示）', values: { '教师': '周清晏', '官网人员分类': '专任教师', '成果类型': '获奖', '年份': '2023', '时间原文/起止': '2023', '题名/项目/任职机构': '当代农村家庭代际支持模式的实证分析（演示样例）', '刊物/出版社/项目来源/颁奖机构': '北京市哲学社会科学优秀成果奖（样例）', '作者/项目角色/任职职务': '二等奖（独立完成人）', '成果形式/类别': '省部级奖项', '卷期页码/批准号': '2023年度', '发表或出版状态': '已授奖' } },
   { _id: 'works:111', _row: 111, _sheet: '成果总表（演示）', values: { '教师': '顾言川', '官网人员分类': '专任教师', '成果类型': '论文', '年份': '2025', '时间原文/起止': '2025', '题名/项目/任职机构': 'Social Stratification and Urban Mobility in Comparative Perspective (Demo Sample)', '刊物/出版社/项目来源/颁奖机构': 'Journal of Comparative Sociology (Demo)', '作者/项目角色/任职职务': '顾言川（第一作者）', '成果形式/类别': 'SSCI 论文', '卷期页码/批准号': 'Vol. 48, No. 3, pp. 210-233', '发表或出版状态': '已发表' } },
-  { _id: 'works:112', _row: 112, _sheet: '成果总表（演示）', values: { '教师': '叶嘉宁', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2024', '时间原文/起止': '2024—2026', '题名/项目/任职机构': '计算社会科学视角下的网络公共讨论演化机制（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家自然科学基金青年项目（样例）', '作者/项目角色/任职职务': '主持（林致远为指导顾问）', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-72400112', '发表或出版状态': '在研' } },
+  { _id: 'works:112', _row: 112, _sheet: '成果总表（演示）', _project_role: '负责人', values: { '教师': '叶嘉宁', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2024', '时间原文/起止': '2024—2026', '题名/项目/任职机构': '计算社会科学视角下的网络公共讨论演化机制（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家自然科学基金青年项目（样例）', '作者/项目角色/任职职务': '主持（林致远为指导顾问）', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-72400112', '发表或出版状态': '在研' } },
+  { _id: 'works:113', _row: 113, _sheet: '成果总表（演示）', _project_role: '参与人', values: { '教师': '周清晏', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2023', '时间原文/起止': '2023—2026', '题名/项目/任职机构': '数字时代基层社会协同治理的比较研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家社会科学基金重点项目（样例）', '作者/项目角色/任职职务': '主要参与人', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-23ASH001', '发表或出版状态': '在研' } },
+  { _id: 'works:114', _row: 114, _sheet: '成果总表（演示）', values: { '教师': '沈知行', '官网人员分类': '专任教师', '成果类型': '序言', '年份': '2024', '时间原文/起止': '2024', '题名/项目/任职机构': '《社会调查方法导论（演示译著）》中文版序言', '刊物/出版社/项目来源/颁奖机构': '燕园学术出版社（虚构）', '作者/项目角色/任职职务': '沈知行 撰序', '成果形式/类别': '序言（单列，不计入著作统计）', '卷期页码/批准号': 'ISBN 978-7-0000-0114-7', '发表或出版状态': '已出版' } },
  ];
 
  const ALUMNI = [
-  { _id: 'alumni:2', _row: 2, _sheet: '学术界系友（演示）', _py: 'lujinghe', values: { '姓名': '陆景和', '职业': '高校教师（兼研究院所）', '任职单位': '华东人文大学社会学院（虚构）', '职称职务': '教授、社会学系副主任', '北大就读经历': '2007—2011 本科；2011—2016 博士', '各学历毕业年份': '本科：2011；博士：2016', '导师': '博士：林致远', '专业领域': '组织社会学、基层治理与制度变迁', '社会兼职': '华东社会学会理事（虚构）', '人才头衔': '省级青年学者计划（样例）', '与北大交流': '2024年返校作青年学者论坛主题报告（样例）' } },
-  { _id: 'alumni:3', _row: 3, _sheet: '学术界系友（演示）', _py: 'hansiqi', values: { '姓名': '韩思齐', '职业': '党校教师', '任职单位': '滨海行政学院社会发展教研部（虚构）', '职称职务': '副教授', '北大就读经历': '2012—2015 硕士；2015—2019 博士', '各学历毕业年份': '硕士：2015；博士：2019', '导师': '博士：沈知行', '专业领域': '社会政策、公共服务供给与老龄治理', '社会兼职': '', '人才头衔': '', '与北大交流': '参与联合调研项目（样例）' } },
-  { _id: 'alumni:4', _row: 4, _sheet: '学术界系友（演示）', _py: 'chengwangshu', values: { '姓名': '程望舒', '职业': '科研人员（高校研究中心）', '任职单位': '南方社会发展研究院（虚构）', '职称职务': '副研究员', '北大就读经历': '2014—2018 博士', '各学历毕业年份': '博士：2018', '导师': '博士：林致远', '专业领域': '农村社会学、城乡融合与县域发展', '社会兼职': '', '人才头衔': '', '与北大交流': '2025年参加学术研讨会（样例）' } },
-  { _id: 'alumni:5', _row: 5, _sheet: '学术界系友（演示）', _py: 'xujiayan', values: { '姓名': '许嘉言', '职业': '智库研究', '任职单位': '中州公共政策研究所（虚构）', '职称职务': '研究员、社会政策室主任', '北大就读经历': '2009—2012 硕士', '各学历毕业年份': '硕士：2012', '导师': '硕士：周清晏', '专业领域': '城市更新、住房政策与流动人口', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
-  { _id: 'alumni:6', _row: 6, _sheet: '学术界系友（演示）', _py: 'jiangshuying', values: { '姓名': '江疏影', '职业': '编辑、科研人员', '任职单位': '《社会观察评论》编辑部（虚构）', '职称职务': '编审、栏目主编', '北大就读经历': '2006—2010 本科；2010—2013 硕士', '各学历毕业年份': '本科：2010；硕士：2013', '导师': '硕士：沈知行', '专业领域': '社会学理论、学术史与知识社会学', '社会兼职': '期刊协会社会学专委会成员（虚构）', '人才头衔': '', '与北大交流': '2024年赴系举办论文写作与审稿讲座（样例）' } },
-  { _id: 'alumni:7', _row: 7, _sheet: '学术界系友（演示）', _py: 'wenjingming', values: { '姓名': '温景明', '职业': '公务员', '任职单位': '江南省发展和改革研究室（虚构）', '职称职务': '社会发展处处长', '北大就读经历': '2005—2009 本科；2009—2012 硕士', '各学历毕业年份': '本科：2009；硕士：2012', '导师': '硕士：林致远', '专业领域': '区域规划与民生政策评估', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
-  { _id: 'alumni:8', _row: 8, _sheet: '学术界系友（演示）', _py: 'xieqingyuan', values: { '姓名': '谢清源', '职业': '行政教辅人员', '任职单位': '燕园人文高等研究院（虚构）', '职称职务': '科研事务主管', '北大就读经历': '2016—2019 硕士', '各学历毕业年份': '硕士：2019', '导师': '硕士：苏明德', '专业领域': '高等教育管理与科研组织协调', '社会兼职': '', '人才头衔': '', '与北大交流': '长期协助跨校学术论坛组织（样例）' } },
-  { _id: 'alumni:9', _row: 9, _sheet: '学术界系友（演示）', _py: 'menganlan', values: { '姓名': '孟安澜', '职业': '职业待核', '任职单位': '待核实', '职称职务': '', '北大就读经历': '2017—2021 博士', '各学历毕业年份': '博士：2021', '导师': '博士：周清晏', '专业领域': '环境社会学与社区参与', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
+  { _id: 'alumni:2', _row: 2, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-301', _py: 'lujinghe', _research_tags: ['组织社会学', '基层治理', '制度变迁'], values: { '姓名': '陆景和', '职业': '高校教师（兼研究院所）', '任职单位': '华东人文大学社会学院（虚构）', '职称职务': '教授、社会学系副主任', '北大就读经历': '2007—2011 本科；2011—2016 博士', '各学历毕业年份': '本科：2011；博士：2016', '导师': '博士：林致远', '专业领域': '组织社会学、基层治理与制度变迁', '社会兼职': '华东社会学会理事（虚构）', '人才头衔': '省级青年学者计划（样例）', '与北大交流': '2024年返校作青年学者论坛主题报告（样例）' } },
+  { _id: 'alumni:3', _row: 3, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-302', _py: 'hansiqi', _research_tags: ['社会政策', '公共服务供给', '老龄治理'], values: { '姓名': '韩思齐', '职业': '党校教师', '任职单位': '滨海行政学院社会发展教研部（虚构）', '职称职务': '副教授', '北大就读经历': '2012—2015 硕士；2015—2019 博士', '各学历毕业年份': '硕士：2015；博士：2019', '导师': '博士：沈知行', '专业领域': '社会政策、公共服务供给与老龄治理', '社会兼职': '', '人才头衔': '', '与北大交流': '参与联合调研项目（样例）' } },
+  { _id: 'alumni:4', _row: 4, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-303', _py: 'chengwangshu', _research_tags: ['农村社会学', '城乡融合', '县域发展'], values: { '姓名': '程望舒', '职业': '科研人员（高校研究中心）', '任职单位': '南方社会发展研究院（虚构）', '职称职务': '副研究员', '北大就读经历': '2014—2018 博士', '各学历毕业年份': '博士：2018', '导师': '博士：林致远', '专业领域': '农村社会学、城乡融合与县域发展', '社会兼职': '', '人才头衔': '', '与北大交流': '2025年参加学术研讨会（样例）' } },
+  { _id: 'alumni:5', _row: 5, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-304', _py: 'xujiayan', _research_tags: ['城市更新', '住房政策', '流动人口'], values: { '姓名': '许嘉言', '职业': '智库研究', '任职单位': '中州公共政策研究所（虚构）', '职称职务': '研究员、社会政策室主任', '北大就读经历': '2009—2012 硕士', '各学历毕业年份': '硕士：2012', '导师': '硕士：周清晏', '专业领域': '城市更新、住房政策与流动人口', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
+  { _id: 'alumni:6', _row: 6, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-305', _py: 'jiangshuying', _research_tags: ['社会学理论', '学术史', '知识社会学'], values: { '姓名': '江疏影', '职业': '编辑、科研人员', '任职单位': '《社会观察评论》编辑部（虚构）', '职称职务': '编审、栏目主编', '北大就读经历': '2006—2010 本科；2010—2013 硕士', '各学历毕业年份': '本科：2010；硕士：2013', '导师': '硕士：沈知行', '专业领域': '社会学理论、学术史与知识社会学', '社会兼职': '期刊协会社会学专委会成员（虚构）', '人才头衔': '', '与北大交流': '2024年赴系举办论文写作与审稿讲座（样例）' } },
+  { _id: 'alumni:7', _row: 7, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-306', _py: 'wenjingming', _research_tags: ['区域规划', '民生政策评估'], values: { '姓名': '温景明', '职业': '公务员', '任职单位': '江南省发展和改革研究室（虚构）', '职称职务': '社会发展处处长', '北大就读经历': '2005—2009 本科；2009—2012 硕士', '各学历毕业年份': '本科：2009；硕士：2012', '导师': '硕士：林致远', '专业领域': '区域规划与民生政策评估', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
+  { _id: 'alumni:8', _row: 8, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-307', _py: 'xieqingyuan', _research_tags: ['高等教育管理', '科研组织协调'], values: { '姓名': '谢清源', '职业': '行政教辅人员', '任职单位': '燕园人文高等研究院（虚构）', '职称职务': '科研事务主管', '北大就读经历': '2016—2019 硕士', '各学历毕业年份': '硕士：2019', '导师': '硕士：苏明德', '专业领域': '高等教育管理与科研组织协调', '社会兼职': '', '人才头衔': '', '与北大交流': '长期协助跨校学术论坛组织（样例）' } },
+  { _id: 'alumni:9', _row: 9, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-308', _py: 'menganlan', _research_tags: ['环境社会学', '社区参与'], values: { '姓名': '孟安澜', '职业': '职业待核', '任职单位': '待核实', '职称职务': '', '北大就读经历': '2017—2021 博士', '各学历毕业年份': '博士：2021', '导师': '博士：周清晏', '专业领域': '环境社会学与社区参与', '社会兼职': '', '人才头衔': '', '与北大交流': '' } },
  ];
 
  const EXPERTS = [
-  { _id: 'expert:1', _row: 12, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-101', _py: 'eleanor vance', values: { '姓名': 'Dr. Eleanor Vance', '任职单位': 'Northbridge University (Demo)', '院系': 'Department of Sociology', '国家与地区': '英国', '职称职务': 'Professor of Sociology', '职称类别': '正教授', '专业领域': 'Comparative Welfare States, Urban Inequality, Qualitative Methods', '发表依据': '近十年于多家国际社会学核心期刊发表比较福利制度与城市治理研究（演示样例）', '学术称号': 'Fellow of the Social Science Academy (Demo)', '学术任职': 'Editorial Board Member, Comparative Social Policy Review (Demo)', '大陆交流标记': '已确认（线上讲座）', '港澳台活动': '无记录', '交流依据': '2024年受邀参加大陆高校社会学线上专题论坛并作主旨发言（演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/eleanor-vance', '备注': '界面演示样例，非真实专家信息。' } },
-  { _id: 'expert:2', _row: 24, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-102', _py: 'kenji takahashi', values: { '姓名': 'Dr. Kenji Takahashi', '任职单位': 'Kansai Metropolitan University (Demo)', '院系': 'Graduate School of Human Sciences', '国家与地区': '日本', '职称职务': 'Professor', '职称类别': '正教授', '专业领域': 'Aging Society, Family Demography, East Asian Social Policy', '发表依据': '出版东亚老龄化与家庭代际关系专著两部，持续在国际人口与社会学期刊发表论文（演示样例）', '学术称号': '', '学术任职': 'Vice President, East Asian Demographic Forum (Demo)', '大陆交流标记': '已确认（线下访问）', '港澳台活动': '曾赴香港大学短期访问（样例）', '交流依据': '2023年赴北京参加东亚老龄社会比较国际会议（演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/kenji-takahashi', '备注': '' } },
-  { _id: 'expert:3', _row: 39, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-103', _py: 'claire beaumont', values: { '姓名': 'Dr. Claire Beaumont', '任职单位': 'Université de Montclair (Demo)', '院系': 'Institut de Sociologie', '国家与地区': '法国', '职称职务': 'Associate Professor (Maître de conférences HDR)', '职称类别': '副教授', '专业领域': 'Cultural Sociology, Education Stratification, Quantitative Analysis', '发表依据': '在欧洲社会学与教育分层研究领域持续发表英文及法文同行评审论文（演示样例）', '学术称号': '', '学术任职': '', '大陆交流标记': '未见记录', '港澳台活动': '无记录', '交流依据': '', '官方主页': 'https://example.org/pku-soc-demo/experts/claire-beaumont', '备注': '' } },
-  { _id: 'expert:4', _row: 51, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-104', _py: 'samuel okafor', values: { '姓名': 'Dr. Samuel Okafor', '任职单位': 'Pacific Coast University (Demo)', '院系': 'Department of Sociology', '国家与地区': '美国', '职称职务': 'Professor & Department Chair', '职称类别': '正教授', '专业领域': 'Economic Sociology, Organizations, Computational Social Science', '发表依据': '长期在组织社会学与经济社会学主流期刊发表论文并担任编委（演示样例）', '学术称号': '', '学术任职': 'Associate Editor, Organizational Studies Quarterly (Demo)', '大陆交流标记': '已确认（学生交流）', '港澳台活动': '无记录', '交流依据': '所指导博士生曾赴大陆合作团队开展联合田野与学术交流（标为学生交流，演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/samuel-okafor', '备注': '' } },
+  { _id: 'expert:1', _row: 12, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-101', _py: 'eleanor vance', _title_group: EXPERT_TITLE_GROUPS[0], _connection_group: '已确认大陆交流', _research_tags: ['比较福利制度', '城市不平等', '质性研究方法'], values: { '姓名': 'Dr. Eleanor Vance', '任职单位': 'Northbridge University (Demo)', '院系': 'Department of Sociology', '国家与地区': '英国', '职称职务': 'Professor of Sociology', '职称类别': '教授', '专业领域': '比较福利制度；城市不平等；质性研究方法；基层社会治理', '发表依据': '近十年于多家国际社会学核心期刊发表比较福利制度与城市治理研究（演示样例）', '学术称号': 'Fellow of the Social Science Academy (Demo)', '学术任职': 'Editorial Board Member, Comparative Social Policy Review (Demo)', '大陆交流标记': '有公开活动依据', '港澳台活动': '无记录', '交流依据': '2024年受邀参加大陆高校社会学线上专题论坛并作主旨发言（线上，演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/eleanor-vance', '备注': '界面演示样例，非真实专家信息。' } },
+  { _id: 'expert:2', _row: 24, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-102', _py: 'kenji takahashi', _title_group: EXPERT_TITLE_GROUPS[0], _connection_group: '已确认大陆交流', _research_tags: ['老龄化社会', '家庭人口学', '东亚社会政策'], values: { '姓名': 'Dr. Kenji Takahashi', '任职单位': 'Kansai Metropolitan University (Demo)', '院系': 'Graduate School of Human Sciences', '国家与地区': '日本', '职称职务': 'Professor', '职称类别': '教授', '专业领域': '老龄化社会；家庭人口学；东亚社会政策', '发表依据': '出版东亚老龄化与家庭代际关系专著两部，持续在国际人口与社会学期刊发表论文（演示样例）', '学术称号': '', '学术任职': 'Vice President, East Asian Demographic Forum (Demo)', '大陆交流标记': '有公开活动依据', '港澳台活动': '曾赴香港高校短期访问（样例）', '交流依据': '2023年赴北京参加东亚老龄社会比较国际会议（演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/kenji-takahashi', '备注': '' } },
+  { _id: 'expert:3', _row: 39, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-103', _py: 'claire beaumont', _title_group: EXPERT_TITLE_GROUPS[1], _connection_group: '本轮未检得', _research_tags: ['文化社会学', '教育分层', '定量分析'], values: { '姓名': 'Dr. Claire Beaumont', '任职单位': 'Université de Montclair (Demo)', '院系': 'Institut de Sociologie', '国家与地区': '法国', '职称职务': 'Associate Professor (Maître de conférences HDR)', '职称类别': '副教授', '专业领域': '文化社会学；教育分层；定量分析', '发表依据': '在欧洲社会学与教育分层研究领域持续发表英文及法文同行评审论文（演示样例）', '学术称号': '', '学术任职': '', '大陆交流标记': '本轮未检得', '港澳台活动': '无记录', '交流依据': '', '官方主页': 'https://example.org/pku-soc-demo/experts/claire-beaumont', '备注': '' } },
+  { _id: 'expert:4', _row: 51, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-104', _py: 'samuel okafor', _title_group: EXPERT_TITLE_GROUPS[0], _connection_group: '已确认大陆交流', _research_tags: ['经济社会学', '组织社会学', '计算社会科学'], values: { '姓名': 'Dr. Samuel Okafor', '任职单位': 'Pacific Coast University (Demo)', '院系': 'Department of Sociology', '国家与地区': '美国', '职称职务': 'Professor & Department Chair', '职称类别': '教授', '专业领域': '经济社会学；组织社会学；计算社会科学', '发表依据': '长期在组织社会学与经济社会学主流期刊发表论文并担任编委（演示样例）', '学术称号': '', '学术任职': 'Associate Editor, Organizational Studies Quarterly (Demo)', '大陆交流标记': '有公开活动依据', '港澳台活动': '无记录', '交流依据': '所指导博士生曾赴大陆合作团队开展联合田野与学术交流（标为学生交流，演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/samuel-okafor', '备注': '' } },
+  { _id: 'expert:5', _row: 63, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-105', _py: 'henrik lindholm', _title_group: EXPERT_TITLE_GROUPS[3], _connection_group: '仅港澳台活动参考', _research_tags: ['环境社会学', '社区韧性', '社会网络'], values: { '姓名': 'Dr. Henrik Lindholm', '任职单位': 'Nordic School of Social Research (Demo)', '院系': 'Department of Sociology', '国家与地区': '瑞典', '职称职务': 'Senior Lecturer in Sociology', '职称类别': '高级讲师（保留Senior Lecturer原称）', '专业领域': '环境社会学；社区韧性；社会网络', '发表依据': '在北欧与欧洲核心社会学期刊持续发表环境治理与社会资本研究论文（演示样例）', '学术称号': '', '学术任职': '', '大陆交流标记': '仅港澳台活动参考', '港澳台活动': '2024年赴香港参加东亚社会学双年会（演示样例）', '交流依据': '', '官方主页': 'https://example.org/pku-soc-demo/experts/henrik-lindholm', '备注': '' } },
+  { _id: 'expert:6', _row: 75, _sheet: '外审专家主表（演示）', _person_id: 'DEMO-PER-106', _py: 'amara mensah', _title_group: EXPERT_TITLE_GROUPS[2], _connection_group: '待核及其他涉华线索', _research_tags: ['医疗社会学', '生命历程', '人口健康'], values: { '姓名': 'Dr. Amara Mensah', '任职单位': 'Atlantic Institute for Social Research (Demo)', '院系': 'Population and Health Unit', '国家与地区': '德国', '职称职务': 'Senior Research Fellow', '职称类别': '研究员（保留研究职称）', '专业领域': '医疗社会学；生命历程；人口健康', '发表依据': '在健康不平等与生命历程研究领域持续发表英文核心论文（演示样例）', '学术称号': '', '学术任职': '', '大陆交流标记': '仅有待核线索', '港澳台活动': '无记录', '交流依据': '公开议程提及拟参与跨国合作课题研讨，具体主办与出席待进一步核实（演示样例）', '官方主页': 'https://example.org/pku-soc-demo/experts/amara-mensah', '备注': '' } },
  ];
 
  const BENCHMARKS = [
-  { _id: 'benchmark:1', _row: 8, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-201', _py: 'hannah lindqvist', values: { '姓名': 'Dr. Hannah Lindqvist', '任职单位': 'Westminster Institute of Social Science (Demo)', '院系': 'Department of Sociology', '国家与地区': '英国', '职称职务': 'Professor of Sociology', '准入类别': '近十年晋升正教授', '直接长聘依据': '个人履历与院系公开任命公告确认', '专业领域': 'Social Mobility, Labor Markets, Quantitative Methods', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/hannah-lindqvist' }, career_events: [{ event_type: '入职助理教授 / 讲师岗位', event_date_raw: '2014-09-01', status: '月' }, { event_type: '有条件长聘或稳定副教授角色', event_date_raw: '2018-01-01; 2018-12-31', status: '年' }, { event_type: '晋升正教授', event_date_raw: '2023-09-01', status: '月' }] },
-  { _id: 'benchmark:2', _row: 19, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-202', _py: 'mateo alvarez', values: { '姓名': 'Dr. Mateo Alvarez', '任职单位': 'Midland State University (Demo)', '院系': 'Department of Sociology', '国家与地区': '美国', '职称职务': 'Associate Professor (Tenured)', '准入类别': '近十年取得长聘副教授', '直接长聘依据': '官方 CV 明确标注长聘授予年份', '专业领域': 'Urban Sociology, Housing Policy, Spatial Demography', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/mateo-alvarez' }, career_events: [{ event_type: '入职助理教授', event_date_raw: '2016-08-15', status: '日' }, { event_type: '取得长聘副教授', event_date_raw: '2022-07-01', status: '月' }] },
-  { _id: 'benchmark:3', _row: 33, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-203', _py: 'priya ramanathan', values: { '姓名': 'Dr. Priya Ramanathan', '任职单位': 'Harborview University (Demo)', '院系': 'Department of Sociology', '国家与地区': '加拿大', '职称职务': 'Associate Professor', '准入类别': '近十年取得长聘副教授', '直接长聘依据': '院校聘任制度推定（长聘轨考核期满）', '专业领域': 'Migration, Health Disparities, Family Sociology', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/priya-ramanathan' }, career_events: [{ event_type: '入职助理教授', event_date_raw: '2017-07-01', status: '月' }, { event_type: '有条件长聘或稳定副教授角色', event_date_raw: '2023-01-01; 2023-12-31', status: '年' }] },
+  { _id: 'benchmark:1', _row: 8, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-201', _py: 'hannah lindqvist', _research_tags: ['社会流动', '劳动力市场', '定量研究方法'], values: { '姓名': 'Dr. Hannah Lindqvist', '任职单位': 'Westminster Institute of Social Science (Demo)', '院系': 'Department of Sociology', '国家与地区': '英国', '职称职务': 'Professor of Sociology', '准入类别': '近十年晋升正教授', '直接长聘依据': '个人履历与院系公开任命公告确认', '研究领域': '社会流动、劳动力市场、定量研究方法', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/hannah-lindqvist' }, career_events: [{ event_type: '入职助理教授 / 讲师岗位', event_date_raw: '2014-09-01', status: '月' }, { event_type: '有条件长聘或稳定副教授角色', event_date_raw: '2018-01-01; 2018-12-31', status: '年' }, { event_type: '晋升正教授', event_date_raw: '2023-09-01', status: '月' }] },
+  { _id: 'benchmark:2', _row: 19, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-202', _py: 'mateo alvarez', _research_tags: ['城市社会学', '住房政策', '空间人口学'], values: { '姓名': 'Dr. Mateo Alvarez', '任职单位': 'Midland State University (Demo)', '院系': 'Department of Sociology', '国家与地区': '美国', '职称职务': 'Associate Professor (Tenured)', '准入类别': '近十年取得长聘副教授', '直接长聘依据': '官方 CV 明确标注长聘授予年份', '研究领域': '城市社会学、住房政策、空间人口学', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/mateo-alvarez' }, career_events: [{ event_type: '入职助理教授', event_date_raw: '2016-08-15', status: '日' }, { event_type: '取得长聘副教授', event_date_raw: '2022-07-01', status: '月' }] },
+  { _id: 'benchmark:3', _row: 33, _sheet: '对标学者主表（演示）', _person_id: 'DEMO-PER-203', _py: 'priya ramanathan', _research_tags: ['人口迁移', '健康不平等', '家庭社会学'], values: { '姓名': 'Dr. Priya Ramanathan', '任职单位': 'Harborview University (Demo)', '院系': 'Department of Sociology', '国家与地区': '加拿大', '职称职务': 'Associate Professor', '准入类别': '近十年取得长聘副教授', '直接长聘依据': '院校聘任制度推定（长聘轨考核期满）', '研究领域': '人口迁移、健康不平等、家庭社会学', '官方主页': 'https://example.org/pku-soc-demo/benchmarks/priya-ramanathan' }, career_events: [{ event_type: '入职助理教授', event_date_raw: '2017-07-01', status: '月' }, { event_type: '有条件长聘或稳定副教授角色', event_date_raw: '2023-01-01; 2023-12-31', status: '年' }] },
  ];
 
  const BENCHMARK_ARTICLES = [
@@ -108,6 +170,8 @@
   { id: 'expert_profile', label: '外审专家档案表', group: 'core', key: 'id', labels: { name: '姓名', institution: '任职单位', region: '国家与地区' }, rows: EXPERTS.map(e => ({ id: e._id, name: e.values['姓名'], institution: e.values['任职单位'], region: e.values['国家与地区'] })) },
   { id: 'benchmark_profile', label: '海外对标学者表', group: 'core', key: 'id', labels: { name: '姓名', institution: '任职单位', admission_category: '准入类别' }, rows: BENCHMARKS.map(b => ({ id: b._id, name: b.values['姓名'], institution: b.values['任职单位'], admission_category: b.values['准入类别'] })) },
   { id: 'benchmark_article', label: '对标发表记录表', group: 'core', key: 'id', labels: { title: '成果名称', author_name: '学者姓名', journal: '刊物', pub_year: '年份' }, rows: BENCHMARK_ARTICLES.map(a => ({ id: a._id, title: a.values['成果名称'], author_name: a.values['姓名'], journal: a.values['刊物'], pub_year: a.values['年份'] })) },
+  { id: 'advisor_relationship', label: '系友师承关系表', group: 'core', key: 'rel_id', labels: { advisor_name_raw: '原载导师', match_status: '挂链状态' }, rows: [{ rel_id: 'DEMO-AR-1', advisor_name_raw: '林致远', match_status: '博士在职导师（正式挂链）' }, { rel_id: 'DEMO-AR-2', advisor_name_raw: '沈知行', match_status: '博士在职导师（正式挂链）' }] },
+  { id: 'person_link_candidate', label: '跨表重名与身份关联候选', group: 'review', key: 'link_id', labels: { name_a: '人物A姓名', category_a: '人物A类别', name_b: '人物B姓名', category_b: '人物B类别', review_status: '审核状态' }, rows: [{ link_id: 'DEMO-PLC-1', name_a: '陆景和', category_a: '毕业生', name_b: '陆景和', category_b: '合作学者（演示）', review_status: '演示样例（待裁跨表策略）' }] },
   { id: 'data_quality_issue', label: '待核质量记录（后台）', group: 'review', key: 'issue_id', labels: { table_name: '对应表', check_name: '检查项', detail: '说明' }, rows: [{ issue_id: 'DEMO-DQI-1', table_name: 'alumni_profile', check_name: '职业待核', detail: '演示记录 1 条待补充任职单位（不含敏感字段）' }] },
   { id: 'source_file', label: '来源文件与版本指纹', group: 'provenance', key: 'source_id', labels: { file_name: '演示来源名', sha256: '指纹' }, rows: [{ source_id: 'DEMO-SRC-1', file_name: '系内教师成果演示表（虚构样例）.xlsx', sha256: SHA_FACULTY }, { source_id: 'DEMO-SRC-2', file_name: '系友资料演示表（虚构样例）.xlsx', sha256: SHA_ALUMNI }] },
  ];
@@ -302,6 +366,10 @@
   const category = (params.get('category') || '').trim();
   const sort = (params.get('sort') || '').trim() || sortOptionsFor(db)[0].id;
   const match = (params.get('match') || 'all').trim();
+  const roleParam = (params.get('role') || 'all').trim();
+  const role = PROJECT_ROLE_GROUPS.includes(roleParam) ? roleParam : 'all';
+  const connParam = (params.get('connection') || 'all').trim();
+  const connection = EXPERT_CONNECTION_GROUPS.includes(connParam) ? connParam : 'all';
   const page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
   const pageSize = 20;
 
@@ -314,7 +382,8 @@
   } else if (db === 'faculty') {
    categories = [...new Set(entry.rows.map(r => r.values['官网人员分类']).filter(Boolean))];
   } else if (db === 'experts') {
-   categories = [...new Set(entry.rows.map(r => r.values['职称类别']).filter(Boolean))];
+   const present = new Set(entry.rows.map(r => r._title_group || classifyExpertTitle(r.values['职称类别'])));
+   categories = EXPERT_TITLE_GROUPS.filter(g => present.has(g));
   } else if (db === 'benchmarks') {
    categories = [...new Set(entry.rows.map(r => r.values['准入类别']).filter(Boolean))];
   }
@@ -325,7 +394,7 @@
     if (db === 'alumni') return classifyAlumniOccupation(r.values['职业']) === category;
     if (db === 'works') return r.values['成果类型'] === category;
     if (db === 'faculty') return r.values['官网人员分类'] === category;
-    if (db === 'experts') return r.values['职称类别'] === category;
+    if (db === 'experts') return (r._title_group || classifyExpertTitle(r.values['职称类别'])) === category;
     if (db === 'benchmarks') return r.values['准入类别'] === category;
     return true;
    });
@@ -366,6 +435,28 @@
    }
   }
 
+  let projectRoleCounts = null;
+  if (db === 'works' && category === '科研项目') {
+   projectRoleCounts = { all: filtered.length };
+   for (const rk of PROJECT_ROLE_GROUPS) {
+    projectRoleCounts[rk] = filtered.filter(r => (r._project_role || classifyProjectRole(r)) === rk).length;
+   }
+   if (role !== 'all') {
+    filtered = filtered.filter(r => (r._project_role || classifyProjectRole(r)) === role);
+   }
+  }
+
+  let connectionCounts = null;
+  if (db === 'experts') {
+   connectionCounts = { all: filtered.length };
+   for (const cg of EXPERT_CONNECTION_GROUPS) {
+    connectionCounts[cg] = filtered.filter(r => classifyExpertConnection(r) === cg).length;
+   }
+   if (connection !== 'all') {
+    filtered = filtered.filter(r => classifyExpertConnection(r) === connection);
+   }
+  }
+
   if (sort === 'pku_official' && db === 'faculty') {
    filtered.sort((a, b) => (a._pkuRank[0] - b._pkuRank[0]) || a._pkuRank[1].localeCompare(b._pkuRank[1]));
   } else if (sort === 'name_asc') {
@@ -395,6 +486,14 @@
    fields: Object.keys(entry.rows[0]?.values || {}),
   };
   if (matchCounts) out.match_counts = matchCounts;
+  if (projectRoleCounts) {
+   out.role = role;
+   out.project_role_counts = projectRoleCounts;
+  }
+  if (connectionCounts) {
+   out.connection = connection;
+   out.connection_counts = connectionCounts;
+  }
   return okJson(out);
  }
 
@@ -460,15 +559,15 @@
     model_enabled: false,
     grain: '纯静态界面演示版：所有数据条目均为虚构样例，用于交互与排版审阅。',
     databases: Object.entries(DB_MAP).map(([id, d]) => ({
-     id, label: d.label, available: true, count: d.rows.length, fields: Object.keys(d.rows[0]?.values || {}), sheet: d.sheet, file: d.file, sha256: d.sha256, custom: false, model_fields: [],
+     id, label: d.label, available: true, count: d.rows.length, fields: Object.keys(d.rows[0]?.values || {}), sheet: d.sheet, file: d.file, sha256: d.sha256, custom: false, integrated: true, model_fields: [],
     })),
     integrated: {
      available: true,
      file: '虚拟演示整合库（demo_only.sqlite3）',
-     schema_version: 'v0.4-demo',
+     schema_version: '0.4.2-demo',
      sha256: SHA_INTEGRATED,
      archive_policy: '本演示页全部条目均为虚构样例，不含真实师生、系友或专家数据。',
-     alumni_notice: '系友「职业」下拉已展示 6 大解释性归并类别，详情页保留原始职业表述。',
+     alumni_notice: '演示系友主库与虚拟整合库已同步（含 6 大职业归并分类）；敏感字段（性别、出生年月）默认隐藏。',
     },
    });
   }
@@ -498,7 +597,7 @@
 
   if (pathname === '/api/local/integrated') {
    return okJson({
-    schema_version: 'v0.4-demo',
+    schema_version: '0.4.2-demo',
     file: '虚拟演示整合库（demo_only.sqlite3）',
     sha256: SHA_INTEGRATED,
     archive_policy: '纯静态界面演示模式：所有底层表均为虚构样例，不包含任何真实个人数据与经费字段。',
@@ -543,9 +642,10 @@
    return okJson({
     available: true,
     source_file: '虚拟演示整合库（demo_only.sqlite3）',
+    source_sha256: SHA_INTEGRATED,
     forms: [
-     { id: 'teacher_list', label: '《教师近五年成果清单》', grain: '按教师汇总近五年论文、著作、科研项目（不含经费）、获奖与社会任职明细（演示样例）。', default_start: 2021, default_end: 2025, preview: { people_count: FACULTY.length, selected_count: WORKS.length, unique_work_count: WORKS.length - 1, excluded_missing_time_count: 0 } },
-     { id: 'annual_stats', label: '《年度科研成果统计表》', grain: '同时列示原表条目数与跨教师合作去重作品数，不含经费敏感项（演示样例）。', default_start: 2021, default_end: 2025, preview: { totals: { '论文条目数': 5, '论文作品数': 4, '著作条目数': 1, '著作作品数': 1, '科研项目条目数': 3, '科研项目作品数': 3, '获奖条目数': 2, '获奖作品数': 2, '社会任职条目数': 1 } } },
+     { id: 'teacher_list', label: '《教师近五年成果清单》', grain: '按教师汇总近五年论文、著作、科研项目（不含经费）、获奖与社会任职明细（演示样例）。', default_start: 2021, default_end: 2025, preview: { people_count: FACULTY.length, selected_count: WORKS.length - 1, unique_work_count: WORKS.length - 3, excluded_missing_time_count: 0, other_categories: { '序言': 1 } } },
+     { id: 'annual_stats', label: '《年度科研成果统计表》', grain: '同时列示原表条目数与跨教师合作去重作品数，不含经费敏感项（演示样例）。', default_start: 2021, default_end: 2025, preview: { totals: { '论文条目数': 5, '论文作品数': 4, '著作条目数': 1, '著作作品数': 1, '科研项目条目数': 4, '科研项目作品数': 3, '获奖条目数': 2, '获奖作品数': 2, '社会任职条目数': 1 }, other_categories: { '序言': 1 } } },
     ],
    });
   }
@@ -747,6 +847,9 @@
     const row = DB_MAP[p.database]?.rows?.find(r => r._id === p.record_id);
     if (row && row.values && p.field) {
      row.values[p.field] = p.after;
+     if (p.database === 'works' && row.values['成果类型'] === '科研项目') {
+      row._project_role = classifyProjectRole(row);
+     }
      row._maintained = true;
     }
    }
