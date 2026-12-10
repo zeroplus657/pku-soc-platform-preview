@@ -130,7 +130,7 @@ const IntegratedViews=(()=>{
  function pairsPassage(pairs){const present=pairs.filter(([,val])=>nonempty(val));return present.length?present.map(([label,val])=>`<div class="collection-passage"><span class="passage-label">${E(label)}</span><p>${E(val)}</p></div>`).join(''):'<p class="collection-empty">此项暂未登记。</p>';}
 
  function sortSelect(db,d,extraAttr=''){
-  if(!Array.isArray(d?.sort_options)||!d.sort_options.length)return '';
+  if(!Array.isArray(d?.sort_options)||d.sort_options.length<2)return '';
   const state=S(),active=d.sort||state.sorts?.[db]||d.sort_options[0].id;
   return selectWrap(`<select name="sort" aria-label="排序方式"${extraAttr}>${d.sort_options.map(o=>`<option value="${E(o.id)}" title="${E(o.label)}" ${active===o.id?'selected':''}>${E(shortOpt(o.label))}</option>`).join('')}</select>`);
  }

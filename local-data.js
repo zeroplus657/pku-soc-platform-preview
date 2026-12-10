@@ -118,7 +118,7 @@ const LocalDataPlatform=(()=>{
  }
 
  function sortSelect(db,d,extraAttr=''){
-  if(!Array.isArray(d?.sort_options)||!d.sort_options.length)return '';
+  if(!Array.isArray(d?.sort_options)||d.sort_options.length<2)return '';
   const active=d.sort||state.sorts?.[db]||d.sort_options[0].id;
   return selectWrap(`<select name="sort" aria-label="排序方式"${extraAttr}>${d.sort_options.map(o=>`<option value="${esc(o.id)}" title="${esc(o.label)}" ${active===o.id?'selected':''}>${esc(shortOptionLabel(o.label))}</option>`).join('')}</select>`);
  }

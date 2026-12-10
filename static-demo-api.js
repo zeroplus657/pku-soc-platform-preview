@@ -352,10 +352,10 @@
  }
 
  function sortOptionsFor(db) {
-  if (db === 'faculty') return [{ id: 'pku_official', label: '北大社系官网顺序（职称+拼音）' }, { id: 'name_asc', label: '姓名拼音 A–Z' }, { id: 'source', label: '原表顺序' }];
-  if (db === 'alumni') return [{ id: 'name_asc', label: '姓名拼音 A–Z' }, { id: 'source', label: '原表顺序' }];
-  if (db === 'works' || db === 'benchmark_articles') return [{ id: 'year_desc', label: '年份降序' }, { id: 'source', label: '原表顺序' }];
-  return [{ id: 'name_asc', label: '姓名拼音 A–Z' }, { id: 'source', label: '原表顺序' }];
+  if (db === 'faculty') return [{ id: 'pku_official', label: '官网顺序（职称＋姓氏拼音）' }, { id: 'name_asc', label: '按姓氏拼音（A–Z）' }];
+  if (db === 'alumni') return [{ id: 'name_asc', label: '按姓氏拼音（A–Z）' }];
+  if (db === 'works' || db === 'benchmark_articles') return [{ id: 'year_desc', label: '按年份（由新到旧）' }, { id: 'year_asc', label: '按年份（由旧到新）' }];
+  return [{ id: 'name_asc', label: '按姓名拼音／字母' }];
  }
 
  function queryLocalRecords(db, params) {
@@ -364,7 +364,9 @@
   const query = (params.get('query') || '').trim();
   const qLower = query.toLowerCase();
   const category = (params.get('category') || '').trim();
-  const sort = (params.get('sort') || '').trim() || sortOptionsFor(db)[0].id;
+  const sortOptions = sortOptionsFor(db);
+  const reqSort = (params.get('sort') || '').trim();
+  const sort = sortOptions.some(o => o.id === reqSort) ? reqSort : sortOptions[0].id;
   const match = (params.get('match') || 'all').trim();
   const roleParam = (params.get('role') || 'all').trim();
   const role = PROJECT_ROLE_GROUPS.includes(roleParam) ? roleParam : 'all';
@@ -465,10 +467,10 @@
    filtered.sort((a, b) => (a._pkuRank[0] - b._pkuRank[0]) || a._pkuRank[1].localeCompare(b._pkuRank[1]));
   } else if (sort === 'name_asc') {
    filtered.sort((a, b) => String(a._py || a.values['姓名'] || a.values['教师'] || '').localeCompare(String(b._py || b.values['姓名'] || b.values['教师'] || '')));
+  } else if (sort === 'year_asc') {
+   filtered.sort((a, b) => (parseInt(a.values['年份'] || '9999', 10) || 9999) - (parseInt(b.values['年份'] || '9999', 10) || 9999) || a._row - b._row);
   } else if (sort === 'year_desc') {
    filtered.sort((a, b) => (parseInt(b.values['年份'] || '0', 10) || 0) - (parseInt(a.values['年份'] || '0', 10) || 0) || a._row - b._row);
-  } else {
-   filtered.sort((a, b) => a._row - b._row);
   }
 
   const total = filtered.length;
