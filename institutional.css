@@ -764,7 +764,8 @@ details[open] > summary > .summary-chevron {
   font-size: var(--meta);
   line-height: var(--lh-ui);
   color: var(--muted);
-  max-inline-size: 42em;
+  max-inline-size: 48em;
+  text-wrap: pretty;
 }
 
 .home-business-cta {
