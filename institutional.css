@@ -5,11 +5,8 @@
   --red: #94070a;
   --red-hover: #740508;
   --red-active: #5c0306;
-  --red-tint: #faf2f2;
-  --red-rule: #d6adae;
-  --danger: #94070a;
+  --danger: var(--red);
   --danger-tint: #fbecea;
-  --danger-border: #d6adae;
   --link: var(--red);
   --ink: #181614;
   --ink-secondary: #3a3632;
@@ -25,16 +22,14 @@
   --control-border: #8a847b;
   --status-ready: #27593e;
   --status-ready-tint: #e9f2ec;
-  --status-ready-border: #9fc4ae;
+  --status-ready-border: #4e8264;
   --status-warn: #865615;
   --status-warn-tint: #f8f0e2;
-  --status-warn-border: #d8bc8c;
-  --status-muted: #6c665d;
+  --status-warn-border: #9a6e2a;
   --backdrop: rgba(24, 22, 20, .45);
   --shadow-paper: 0 1px 2px rgba(24, 22, 20, .035), 0 4px 14px rgba(24, 22, 20, .025);
   --shadow-lift: 0 2px 6px rgba(24, 22, 20, .055), 0 10px 24px rgba(24, 22, 20, .05);
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-serif: var(--font);
   --title: clamp(1.5rem, 2.2vw, 1.75rem);
   --section: 1.25rem;
   --card-title: 1.125rem;
@@ -45,6 +40,7 @@
   --lh-copy: 1.7;
   --content: 61.25rem;
   --aside: 15.5rem;
+  --assistant-width: clamp(22rem, 25vw, 25rem);
   --gutter: clamp(1rem, 3vw, 2.5rem);
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -65,8 +61,8 @@
   --header-height: 4.25rem;
 }
 
-/* [1/4] Reason: Guarantee HTML hidden attribute always overrides flex/grid display rules */
 [hidden] {
+  /* [1/4] Reason: Guarantee HTML hidden attribute always overrides flex/grid display rules */
   display: none !important;
 }
 
@@ -145,11 +141,28 @@
   cursor: progress;
 }
 
-/* Unified Links & Breadcrumb (F-08) */
+/* Unified File Selector Button */
+input[type="file"]::file-selector-button {
+  font-family: var(--font);
+  font-size: var(--meta);
+  font-weight: 600;
+  line-height: var(--lh-ui);
+  block-size: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  margin-inline-end: var(--space-2);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* Unified Standalone Action Links & Breadcrumb (C-5: >= 36px desktop, 44px mobile) */
 .text-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-block-size: var(--control-h-sm);
   font-size: var(--meta);
   font-weight: 600;
   line-height: var(--lh-ui);
@@ -167,8 +180,7 @@
   block-size: 0.875rem;
 }
 
-.breadcrumb,
-.alumni-breadcrumb {
+.breadcrumb {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -180,15 +192,13 @@
   color: var(--subtle);
 }
 
-.breadcrumb a,
-.alumni-breadcrumb a {
+.breadcrumb a {
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.breadcrumb [aria-current="page"],
-.alumni-breadcrumb [aria-current="page"] {
+.breadcrumb [aria-current="page"] {
   color: var(--ink);
   font-weight: 400;
   text-decoration: none;
@@ -225,8 +235,7 @@
 }
 
 .callout-error,
-.biz-message.error,
-.error-message {
+.biz-message.error {
   background: var(--danger-tint);
   border-inline-start-color: var(--danger);
   color: var(--danger);
@@ -247,18 +256,16 @@
   flex-shrink: 0;
 }
 
-.secondary-note,
-.prototype-note,
-.muted {
+.secondary-note {
   font-size: var(--meta);
   line-height: var(--lh-copy);
   color: var(--muted);
 }
 
-/* Unified 2-Class Tags & Badges (F-28): Topic Tags vs Status Badges (24px height, 2px 8px pad, 14px text) */
-.topic-tag,
-.research-tag,
-.article-stage-chip {
+/* Unified Tags vs Status Badges (F-28 & §3.6 #4):
+   Topic Tags = warm surface tint, no border, weight 400.
+   Status Badges = 1px >=3:1 border, weight 600, 4 semantic schemes + indicator dot. */
+.research-tag {
   display: inline-flex;
   align-items: center;
   block-size: var(--tag-h);
@@ -278,7 +285,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.status-badge,
 .biz-status-badge,
 .connection-badge,
 .match-kind-badge,
@@ -289,11 +295,12 @@
 .career-precision-badge {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-block-size: var(--tag-h);
   padding: 0.125rem var(--space-2);
   border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
+  border: 1px solid var(--control-border);
+  background: var(--paper);
   color: var(--ink-secondary);
   font-size: var(--meta);
   font-weight: 600;
@@ -302,8 +309,24 @@
   flex-shrink: 0;
 }
 
+.biz-status-badge:not([data-state="error"])::before,
+.connection-badge::before,
+.settings-key-badge::before {
+  content: "";
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.biz-status-badge svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  flex-shrink: 0;
+}
+
 /* Status Scheme 1: Success */
-.status-badge-ready,
 .connection-confirmed,
 .settings-key-badge.is-present,
 .biz-status-badge[data-state="approved"],
@@ -313,20 +336,24 @@
   color: var(--status-ready);
 }
 
-/* Status Scheme 2: Warning */
-.status-badge-warn,
+/* Status Scheme 2: Warning / Active Processing (quartile excluded!) */
 .match-kind-owner,
-.card-badge-quartile,
 .biz-status-badge[data-state="review"],
 .biz-status-badge[data-state="running"],
-.biz-status-badge[data-state="error"],
 .biz-capability header .biz-status-badge[data-cap-state="prepare_only"] {
   background: var(--status-warn-tint);
   border-color: var(--status-warn-border);
   color: var(--status-warn);
 }
 
-/* Status Scheme 3: Neutral / Outlined (no solid black) */
+/* Status Scheme 3: Error (§3.6 #4 — distinct danger red + tint + SVG icon) */
+.biz-status-badge[data-state="error"] {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Status Scheme 4: Neutral / Outlined (clearly distinct from borderless topic tags) */
 .project-role-lead {
   background: var(--paper);
   border-color: var(--control-border);
@@ -338,16 +365,16 @@
 .project-role-unknown,
 .connection-hkmotw,
 .match-kind-mention,
+.card-badge-quartile,
 .settings-key-badge.is-missing,
 .biz-status-badge[data-state="prepared"],
 .biz-status-badge[data-state="cancelled"],
 .biz-status-badge[data-state="archived"],
 .biz-capability header .biz-status-badge[data-cap-state="missing_data"],
 .biz-capability header .biz-status-badge[data-cap-state="manual_only"] {
-  background: var(--surface);
-  border-color: var(--line-strong);
+  background: var(--paper);
+  border-color: var(--control-border);
   color: var(--ink-secondary);
-  font-weight: 400;
 }
 
 /* Unified Disclosure <summary> with Custom SVG Chevron (F-49) */
@@ -384,8 +411,7 @@ details[open] > summary > .summary-chevron {
 }
 
 /* Unified Status Block: Empty, Error, Loading, 404 (F-25) */
-.state-block,
-.loading-note {
+.state-block {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -412,9 +438,7 @@ details[open] > summary > .summary-chevron {
   color: var(--ink);
 }
 
-.state-block-desc,
-.empty-state,
-.biz-empty-note {
+.state-block-desc {
   font-size: var(--meta);
   font-weight: 400;
   line-height: var(--lh-ui);
@@ -430,13 +454,10 @@ details[open] > summary > .summary-chevron {
 
 /* Unified Secondary Page Masthead Skeleton (F-22): identical H1 top Y across all routes */
 .page-masthead,
-.profile-heading,
-.page-heading,
 .alumni-page-title,
 .alumni-profile-title,
 .faculty-heading,
 .biz-title,
-.biz-simple .biz-title,
 .collection-heading {
   display: flex;
   flex-direction: row;
@@ -449,25 +470,12 @@ details[open] > summary > .summary-chevron {
   border-block-end: 1px solid var(--line-strong);
 }
 
-.page-masthead > div,
-.alumni-page-title > div,
-.alumni-profile-title > div,
-.faculty-heading > div,
-.collection-heading > div,
-.biz-title > div {
+.page-masthead > div {
   flex: 1 1 18rem;
   min-inline-size: 0;
 }
 
-.page-masthead h1,
-.profile-heading h1,
-.page-heading h1,
-.alumni-page-title h1,
-.alumni-profile-title h1,
-.faculty-heading h1,
-.biz-title h1,
-.biz-simple .biz-title h1,
-.collection-heading h1 {
+.page-masthead h1 {
   font-size: var(--title);
   font-weight: 600;
   line-height: var(--lh-tight);
@@ -482,12 +490,7 @@ details[open] > summary > .summary-chevron {
   margin-inline-start: var(--space-3);
 }
 
-.page-subtitle,
-.faculty-heading p,
-.alumni-lead,
-.alumni-profile-position,
-.collection-heading p,
-.biz-title p {
+.page-subtitle {
   font-size: var(--meta);
   line-height: var(--lh-ui);
   color: var(--muted);
@@ -495,16 +498,14 @@ details[open] > summary > .summary-chevron {
   margin-block-start: var(--space-1);
 }
 
-.alumni-profile-affiliation,
-.collection-heading .collection-affiliation {
+.page-masthead .collection-affiliation {
   font-size: var(--body);
   font-weight: 400;
   line-height: var(--lh-ui);
   color: var(--ink-secondary);
-  margin-block-start: var(--space-1);
 }
 
-/* === Homepage (#home): 3-Column Collection Grid & Above-the-Fold CTA (F-14, F-37, F-39) === */
+/* === Homepage (#home): 3-Column Collection Grid & Above-the-Fold CTA === */
 .local-home {
   padding-block: var(--space-6) var(--space-12);
 }
@@ -576,7 +577,6 @@ details[open] > summary > .summary-chevron {
   font-size: var(--meta);
   font-weight: 400;
   color: var(--muted);
-  margin-inline-start: var(--space-1);
 }
 
 .home-tracks,
@@ -721,7 +721,6 @@ details[open] > summary > .summary-chevron {
 .home-collection-count {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.125rem;
   font-size: var(--meta);
   font-weight: 600;
   color: var(--muted);
@@ -732,6 +731,7 @@ details[open] > summary > .summary-chevron {
 .home-collection-unit {
   font-style: normal;
   font-weight: 400;
+  margin-inline-start: 0.125rem;
 }
 
 .home-collection-head .card-arrow {
@@ -744,7 +744,6 @@ details[open] > summary > .summary-chevron {
   color: var(--muted);
 }
 
-/* 02 Business Section on Homepage: No card-in-card (F-37) */
 .home-track-business {
   padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--line-strong);
@@ -837,7 +836,7 @@ details[open] > summary > .summary-chevron {
   margin-block-start: 0.125rem;
 }
 
-/* === Unified Search Bar & Mobile Collapsible Filter Drawer (F-17, F-18, F-29, F-40) === */
+/* === Unified Search Bar & Mobile Collapsible Filter Drawer === */
 .directory-toolbar {
   margin-block: 0 var(--space-3);
 }
@@ -855,7 +854,8 @@ details[open] > summary > .summary-chevron {
 .editorial-search-bar,
 .alumni-search.editorial-search-bar,
 .collection-search.editorial-search-bar,
-.search-controls.editorial-search-bar {
+.search-controls.editorial-search-bar,
+.experts-search.editorial-search-bar {
   flex: 1 1 auto;
   display: flex;
   flex-wrap: nowrap;
@@ -940,7 +940,8 @@ details[open] > summary > .summary-chevron {
   margin-block-start: var(--space-2);
 }
 
-.directory-filter-drawer:empty {
+.directory-filter-drawer:empty,
+.directory-filter-drawer:not(:has(.match-scope-bar, .project-role-bar, .connection-filter-bar)) {
   display: none;
 }
 
@@ -948,7 +949,7 @@ details[open] > summary > .summary-chevron {
   display: none;
 }
 
-/* Unified Segmented Tray Filters (F-06, F-21) */
+/* Unified Segmented Tray Filters */
 .match-scope-bar,
 .project-role-bar,
 .connection-filter-bar {
@@ -1004,20 +1005,24 @@ details[open] > summary > .summary-chevron {
   background: var(--surface-active);
 }
 
+/* === Set 2 Selected State (C-4): Segmented filters, task filters, and active pagination page === */
 .match-scope-tab.is-active,
 .project-role-tab.is-active,
 .connection-filter-tab.is-active,
+.biz-task-filter-btn.is-active,
 .match-scope-tab[aria-pressed="true"],
 .project-role-tab[aria-pressed="true"],
-.connection-filter-tab[aria-pressed="true"] {
+.connection-filter-tab[aria-pressed="true"],
+.biz-task-filters button[aria-pressed="true"],
+.pager-num[aria-current="page"] {
   background: var(--paper);
-  border-color: var(--line-strong);
+  border-color: var(--control-border);
   color: var(--ink);
   font-weight: 600;
   box-shadow: var(--shadow-paper);
 }
 
-/* Page-Level View Tabs (#benchmarks vs #benchmark_articles, F-06) */
+/* Page-Level View Tabs (#benchmarks vs #benchmark_articles — Set 1 Selected State) */
 .benchmark-view-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1063,10 +1068,9 @@ details[open] > summary > .summary-chevron {
   color: var(--red);
 }
 
-/* Directory Status Bar & Upgraded Numbered + Jump Pagination (F-15, F-39) */
+/* Directory Status Bar & Pagination */
 .directory-status-bar,
-.collection-results,
-.alumni-results-note {
+.collection-results {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1079,13 +1083,11 @@ details[open] > summary > .summary-chevron {
   font-variant-numeric: tabular-nums;
 }
 
-.directory-status-bar p,
-.collection-results p,
-.alumni-results-note p {
+.directory-status-bar p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
   font-size: var(--meta);
   color: var(--muted);
 }
@@ -1093,7 +1095,12 @@ details[open] > summary > .summary-chevron {
 .status-mini-pager {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+}
+
+.status-pager-btn {
+  min-inline-size: var(--control-h-sm);
+  padding: 0 var(--space-2);
 }
 
 .editorial-pagination,
@@ -1114,6 +1121,13 @@ details[open] > summary > .summary-chevron {
   gap: var(--space-2);
 }
 
+.pager-main-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .pager-pages {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1121,19 +1135,25 @@ details[open] > summary > .summary-chevron {
   gap: var(--space-1);
 }
 
+.pager-mobile-status {
+  display: none;
+}
+
 .pager-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-inline-size: var(--control-h);
   min-block-size: var(--control-h);
   padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
   font-size: var(--meta);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-
-.pager-num[aria-current="page"] {
-  background: var(--red-tint);
-  border-color: var(--red);
-  color: var(--red);
-  font-weight: 600;
+  cursor: pointer;
 }
 
 .pager-ellipsis {
@@ -1144,6 +1164,7 @@ details[open] > summary > .summary-chevron {
 
 .pager-jump {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-inline-start: var(--space-2);
@@ -1158,7 +1179,12 @@ details[open] > summary > .summary-chevron {
   font-variant-numeric: tabular-nums;
 }
 
-/* === Whole-Card Clickable Directory Cards (F-12, F-19, F-21, F-24, F-38) === */
+.pager-jump-error {
+  flex-basis: 100%;
+  margin-block-start: var(--space-1);
+}
+
+/* === Whole-Card Delegated Clickable Directory Cards (C-3: selectable text, no ::after overlay) === */
 .editorial-card-grid,
 .alumni-directory,
 .collection-list {
@@ -1176,7 +1202,8 @@ details[open] > summary > .summary-chevron {
 .editorial-card,
 .alumni-entry,
 .directory-entry,
-.collection-entry {
+.collection-entry,
+.editorial-card-wide {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1203,20 +1230,8 @@ details[open] > summary > .summary-chevron {
   text-decoration: none;
 }
 
-.card-stretch-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-
 .card-stretch-link:focus-visible {
   outline: none;
-}
-
-.card-secondary-control {
-  position: relative;
-  z-index: 2;
 }
 
 .card-arrow {
@@ -1247,8 +1262,7 @@ details[open] > summary > .summary-chevron {
 
 .alumni-entry-heading > h2,
 .alumni-entry-heading > h3,
-.catalog-record h2,
-.catalog-record h3 {
+.catalog-record h2 {
   flex: 1 1 auto;
   min-inline-size: 0;
   font-size: var(--card-title);
@@ -1274,7 +1288,7 @@ details[open] > summary > .summary-chevron {
   max-inline-size: 100%;
 }
 
-/* Strictly 3 Base Text Combinations Inside Cards (F-12) */
+/* Strictly <= 3 Base Text Combinations Inside Cards (F-12) */
 .alumni-affiliation,
 .collection-affiliation,
 .expert-affiliation,
@@ -1300,8 +1314,9 @@ details[open] > summary > .summary-chevron {
   margin-block-start: var(--space-1);
 }
 
-/* Aligned Single-Line Card Footers (F-38) */
-.editorial-card-foot {
+.editorial-card-foot,
+.benchmark-card-foot,
+.expert-card-foot {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1337,7 +1352,7 @@ details[open] > summary > .summary-chevron {
 }
 
 .research-tags,
-.article-foot-tags {
+.alumni-research-tags {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -1352,7 +1367,7 @@ details[open] > summary > .summary-chevron {
   text-overflow: ellipsis;
 }
 
-/* === Compact List Rows for #works, #faculty, and #search (F-01, F-02, F-15: height <= 72px) === */
+/* === Compact List Rows for #works, #faculty, #benchmark_articles, and #search === */
 .compact-list {
   display: flex;
   flex-direction: column;
@@ -1362,14 +1377,19 @@ details[open] > summary > .summary-chevron {
   box-shadow: var(--shadow-paper);
 }
 
-.compact-row {
+.compact-row,
+.compact-row.directory-entry {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 0.125rem;
   padding: var(--space-2) var(--space-4);
+  background: transparent;
+  border: 0;
   border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
   min-inline-size: 0;
   cursor: pointer;
 }
@@ -1378,7 +1398,8 @@ details[open] > summary > .summary-chevron {
   border-block-end: 0;
 }
 
-.compact-row-faculty {
+.compact-row-faculty,
+.compact-row-faculty.directory-entry {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -1394,8 +1415,7 @@ details[open] > summary > .summary-chevron {
   min-inline-size: 0;
 }
 
-.compact-faculty-main h2,
-.compact-faculty-main h3 {
+.compact-faculty-main h2 {
   font-size: var(--card-title);
   font-weight: 600;
   line-height: var(--lh-tight);
@@ -1423,8 +1443,11 @@ details[open] > summary > .summary-chevron {
   text-overflow: ellipsis;
 }
 
-/* === Global Search (#search): Anchor Bar + Sticky Group Header + Partial Failure (F-02, F-26) === */
+/* === Global Search (#search): Sticky Anchor Bar + Group Headers + Partial Failure === */
 .search-anchor-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 8;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1432,7 +1455,7 @@ details[open] > summary > .summary-chevron {
   padding: var(--space-2) var(--space-3);
   margin-block: var(--space-3) var(--space-4);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
 }
 
@@ -1450,7 +1473,7 @@ details[open] > summary > .summary-chevron {
   min-block-size: var(--control-h-sm);
   padding: var(--space-1) var(--space-3);
   background: var(--paper);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   font-size: var(--meta);
   font-weight: 400;
@@ -1464,20 +1487,17 @@ details[open] > summary > .summary-chevron {
 }
 
 .search-anchor-btn.is-error {
-  border-color: var(--danger-border);
+  border-color: var(--danger);
   background: var(--danger-tint);
   color: var(--danger);
 }
 
 .search-group {
   margin-block-start: var(--space-6);
-  scroll-margin-top: var(--space-4);
+  scroll-margin-top: 4.5rem;
 }
 
 .search-group-head {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1522,7 +1542,12 @@ details[open] > summary > .summary-chevron {
   gap: var(--space-2) var(--space-4);
 }
 
-/* === Unified Detail & Profile Pages (#faculty/:id, #record/:db/:id, F-13, F-16, F-37, F-42) === */
+.search-scope-jump,
+.search-group-error button {
+  flex-shrink: 0;
+}
+
+/* === Unified Detail & Profile Pages (#faculty/:id, #record/:db/:id) === */
 .alumni-profile-layout,
 .faculty-page .profile-layout,
 .collection-profile {
@@ -1532,7 +1557,14 @@ details[open] > summary > .summary-chevron {
   align-items: start;
 }
 
-.faculty-mobile-ops {
+.alumni-profile-body,
+.faculty-content,
+.collection-main {
+  min-inline-size: 0;
+}
+
+.faculty-mobile-ops,
+.faculty-mobile-toc {
   display: none;
 }
 
@@ -1588,7 +1620,6 @@ details[open] > summary > .summary-chevron {
   font-variant-numeric: tabular-nums;
 }
 
-.group-label,
 .faculty-subheading {
   font-size: var(--meta);
   font-weight: 600;
@@ -1597,7 +1628,7 @@ details[open] > summary > .summary-chevron {
   margin-block: var(--space-4) var(--space-2);
 }
 
-/* Divider-Row Work Items in #faculty/:id (No card-in-card, F-37) */
+/* Divider-Row Work Items in #faculty/:id */
 .faculty-work-list {
   display: flex;
   flex-direction: column;
@@ -1637,8 +1668,11 @@ details[open] > summary > .summary-chevron {
   color: var(--muted);
 }
 
-.faculty-work h3,
-.faculty-work h4 {
+.faculty-work-main {
+  min-inline-size: 0;
+}
+
+.faculty-work h3 {
   font-size: var(--card-title);
   font-weight: 600;
   line-height: var(--lh-tight);
@@ -1646,12 +1680,12 @@ details[open] > summary > .summary-chevron {
   margin-block-end: var(--space-1);
 }
 
-.faculty-work h3 a,
-.faculty-work h4 a {
+.faculty-work h3 a {
   color: var(--ink);
 }
 
-.faculty-work p {
+.faculty-work p,
+.faculty-citation-venue {
   font-size: var(--meta);
   line-height: var(--lh-copy);
   color: var(--muted);
@@ -1705,10 +1739,7 @@ details[open] > summary > .summary-chevron {
   padding-block-end: 0;
 }
 
-.passage-label,
-.faculty-background-item .passage-label,
-.alumni-passage .passage-label,
-.collection-passage .passage-label {
+.passage-label {
   font-size: var(--meta);
   font-weight: 600;
   line-height: var(--lh-ui);
@@ -1717,7 +1748,6 @@ details[open] > summary > .summary-chevron {
 
 .alumni-passage p,
 .collection-passage p,
-.faculty-background-copy,
 .faculty-background-item p,
 .alumni-education-overview {
   font-size: var(--body);
@@ -1791,14 +1821,10 @@ details[open] > summary > .summary-chevron {
   margin-block-end: var(--space-3);
 }
 
-.nested-article-stack .collection-entry,
 .nested-article-stack .compact-row {
-  background: transparent;
-  border: 0;
-  border-block-start: 1px solid var(--line);
-  border-radius: 0;
-  box-shadow: none;
   padding-inline: 0;
+  border-block-end: 0;
+  border-block-start: 1px solid var(--line);
 }
 
 .nested-article-stack > :first-child {
@@ -1860,6 +1886,11 @@ details[open] > summary > .summary-chevron {
   color: var(--muted);
 }
 
+.catalog-records,
+.catalog-detail-mode {
+  min-inline-size: 0;
+}
+
 .catalog-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1913,7 +1944,8 @@ details[open] > summary > .summary-chevron {
   color: var(--ink);
 }
 
-/* Sticky Archive Sidebar & Unified Bottom Source Disclosure (F-16, F-42) */
+/* Sticky Archive Sidebar & Flat Source Disclosure (zero card-in-card) */
+.profile-aside,
 .faculty-aside,
 .alumni-profile-aside,
 .collection-aside {
@@ -1963,6 +1995,14 @@ details[open] > summary > .summary-chevron {
   color: var(--ink-secondary);
 }
 
+.tenure-admission-line {
+  color: var(--muted);
+}
+
+.alumni-back {
+  flex-shrink: 0;
+}
+
 .archive-action-btn {
   inline-size: 100%;
   margin-block-start: var(--space-2);
@@ -2005,10 +2045,11 @@ details[open] > summary > .summary-chevron {
 .aside-source-details,
 .collection-aside details,
 .alumni-archive-note details {
-  background: var(--paper);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: transparent;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
   margin-block-start: var(--space-2);
   font-size: var(--meta);
   color: var(--muted);
@@ -2049,7 +2090,7 @@ details[open] > summary > .summary-chevron {
   margin-block-end: var(--space-6);
 }
 
-.collection-main-links > a {
+.catalog-primary-card {
   position: relative;
   display: flex;
   align-items: baseline;
@@ -2061,6 +2102,10 @@ details[open] > summary > .summary-chevron {
   border-radius: var(--radius);
   box-shadow: var(--shadow-paper);
   text-decoration: none;
+}
+
+.catalog-primary-card .card-arrow {
+  margin-inline-start: auto;
 }
 
 .collection-main-links strong {
@@ -2079,10 +2124,10 @@ details[open] > summary > .summary-chevron {
 .catalog-card-count em {
   font-style: normal;
   font-weight: 400;
-  margin-inline-start: 0.125rem;
 }
 
-.catalog-group {
+.catalog-group,
+.catalog-core-section {
   margin-block-end: var(--space-6);
 }
 
@@ -2097,7 +2142,7 @@ details[open] > summary > .summary-chevron {
 .catalog-group li {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   background: var(--paper);
@@ -2150,11 +2195,9 @@ details[open] > summary > .summary-chevron {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding-block-end: var(--space-3);
   margin-block-end: var(--space-4);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-block-end: 1px solid var(--line-strong);
   font-size: var(--meta);
 }
 
@@ -2242,7 +2285,7 @@ details[open] > summary > .summary-chevron {
   color: var(--subtle);
 }
 
-/* === Connection Settings & Revision Modals (F-31: No decorative red left border) === */
+/* === Connection Settings & Revision Modals === */
 .settings-form,
 #integrated-revision {
   display: flex;
@@ -2272,18 +2315,9 @@ details[open] > summary > .summary-chevron {
   color: var(--ink);
 }
 
-.settings-field select,
-.settings-field input[type="text"],
-.settings-field input[type="password"],
-#integrated-revision select,
-#integrated-revision textarea {
+.settings-field :where(select, input[type="text"], input[type="password"]),
+#integrated-revision :where(select, textarea) {
   inline-size: 100%;
-  font-size: var(--body);
-  font-weight: 400;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--paper);
-  color: var(--ink);
 }
 
 .settings-panel {
@@ -2361,7 +2395,15 @@ details[open] > summary > .summary-chevron {
   gap: var(--space-2) var(--space-4);
 }
 
-/* === Hover Interactions Guarded by @media (hover: hover) (F-44, F-45) === */
+/* === Authoritative Invalid Control State (C-2: loaded last, 1px shadow prevents button shift) === */
+:is(input, select, textarea)[aria-invalid="true"],
+.biz-page :is(input, select, textarea)[aria-invalid="true"],
+input[type="file"][aria-invalid="true"]::file-selector-button {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+/* === Hover Interactions Guarded by @media (hover: hover) === */
 @media (hover: hover) {
   .primary:hover,
   .home-search-btn:hover {
@@ -2371,14 +2413,16 @@ details[open] > summary > .summary-chevron {
   }
   .secondary:hover,
   .guide-link-chip:hover,
-  .search-anchor-btn:hover {
+  .search-anchor-btn:hover,
+  input[type="file"]::file-selector-button:hover {
     background: var(--surface);
     border-color: var(--ink-secondary);
     color: var(--ink);
   }
   .match-scope-tab:hover,
   .project-role-tab:hover,
-  .connection-filter-tab:hover {
+  .connection-filter-tab:hover,
+  .pager-num:hover {
     color: var(--ink);
     background: var(--paper);
   }
@@ -2390,11 +2434,8 @@ details[open] > summary > .summary-chevron {
     color: var(--red);
   }
   .editorial-card:hover,
-  .alumni-entry:hover,
-  .directory-entry:hover,
-  .collection-entry:hover,
   .local-home-links > .home-collection-card:hover,
-  .collection-main-links > a:hover {
+  .catalog-primary-card:hover {
     border-color: var(--line-strong);
     box-shadow: var(--shadow-lift);
   }
@@ -2402,8 +2443,7 @@ details[open] > summary > .summary-chevron {
   .compact-row:hover .card-stretch-link,
   .local-home-links > .home-collection-card:hover .home-collection-head strong,
   .local-home-actions > a:hover strong,
-  .faculty-work h3 a:hover,
-  .faculty-work h4 a:hover {
+  .faculty-work h3 a:hover {
     color: var(--red);
   }
   .compact-row:hover {
@@ -2415,11 +2455,10 @@ details[open] > summary > .summary-chevron {
   }
 }
 
-/* === Responsive Breakpoints: Unified em + max-width (F-21, F-36) === */
+/* === Responsive Breakpoints: 3 Canonical Max-Width Tiers (64em, 52em, 42em) === */
+
+/* Purpose: Widescreen (>=1440px) side-by-side docked assistant workbench next to task document */
 @media (min-width: 90em) {
-  body.ai-workbench {
-    --assistant-width: clamp(22rem, 25vw, 25rem);
-  }
   body.ai-workbench #main {
     inline-size: min(86rem, calc(100% - var(--gutter) * 2));
     margin-inline: auto;
@@ -2440,7 +2479,12 @@ details[open] > summary > .summary-chevron {
   }
 }
 
+/* Tier 1 — Compact Desktop (<=1024px / 64em) */
 @media (max-width: 64em) {
+  .header-inner,
+  .primary-nav {
+    gap: 0 var(--space-4);
+  }
   .alumni-profile-layout,
   .faculty-page .profile-layout,
   .collection-profile {
@@ -2453,8 +2497,8 @@ details[open] > summary > .summary-chevron {
   }
 }
 
-/* Header wraps at 56em (896px), keeping 1024px single-row (F-36) */
-@media (max-width: 56em) {
+/* Tier 2 — Tablet (<=832px / 52em, incl. 768px): 2-row header, 2-col directory cards, sticky profile TOC & header ops */
+@media (max-width: 52em) {
   .header-inner {
     min-block-size: 0;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2469,17 +2513,13 @@ details[open] > summary > .summary-chevron {
   }
   .primary-nav {
     grid-area: 2 / 1 / 3 / 3;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0 var(--space-6);
     border-block-start: 1px solid var(--line);
   }
   .primary-nav .nav-control {
     min-block-size: var(--control-h);
   }
-}
-
-/* Tablet layout at 52em (832px): detail sidebars stack; directory cards STAY 2 columns down to 40em (F-16, F-21) */
-@media (max-width: 52em) {
   .local-home-links,
   .collection-main-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2490,19 +2530,43 @@ details[open] > summary > .summary-chevron {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }
-  .faculty-aside,
   .alumni-profile-aside,
   .collection-aside {
     position: static;
   }
-  .faculty-aside .aside-toc {
+  /* C-9: Surface common actions & sticky scrollable section TOC directly below H1; hide sunken duplicate aside */
+  .faculty-aside {
     display: none;
   }
   .faculty-mobile-ops {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+  .faculty-mobile-toc {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: var(--space-2);
     margin-block-end: var(--space-4);
+    background: var(--canvas);
+    border-block-end: 1px solid var(--line-strong);
+  }
+  .faculty-mobile-toc::-webkit-scrollbar {
+    display: none;
+  }
+  .faculty-toc-chip {
+    flex-shrink: 0;
+  }
+  .faculty-section {
+    scroll-margin-top: calc(var(--control-h) + var(--space-6));
   }
   .catalog-group ul,
   .catalog-fields {
@@ -2516,32 +2580,35 @@ details[open] > summary > .summary-chevron {
   }
 }
 
-/* Mobile layout at 42em (672px, incl. 375x812): header <= 96px, 44px controls, collapsible filter drawer, first card top <= 420px */
+/* Tier 3 — Mobile (<=672px / 42em, incl. 375px, 360px, 320px):
+   header <= 96px unclipped, 44px controls, 1-col cards, 2-col non-overflowing filter drawer */
 @media (max-width: 42em) {
   .inner-page {
     padding-block: var(--space-3) var(--space-8);
   }
-  /* Header <= 96px, single-line platform name, 44x44 icon buttons (F-20) */
+
+  /* C-10: Header fits unclipped in 1 row brand + 1 row nav (93px <= 96px) down to 320px */
   .header-inner {
-    gap: 0 var(--space-2);
+    inline-size: calc(100% - min(var(--gutter) * 2, 1.5rem));
+    gap: 0 var(--space-1);
   }
   .brand {
-    gap: var(--space-2);
+    gap: var(--space-1);
     min-block-size: var(--control-h);
     padding-block: 0;
   }
   .brand img {
-    inline-size: 5rem;
+    inline-size: clamp(3.25rem, 15vw, 4.75rem);
   }
   .brand-divider {
-    block-size: 1.125rem;
+    display: none;
   }
   .platform-name {
     font-size: var(--meta);
     white-space: nowrap;
   }
   .account-tools {
-    gap: var(--space-1);
+    gap: 0;
   }
   .notification,
   .account-label {
@@ -2561,7 +2628,8 @@ details[open] > summary > .summary-chevron {
   }
   .primary-nav {
     position: relative;
-    gap: 0 var(--space-4);
+    flex-wrap: nowrap;
+    gap: 0 clamp(0.5rem, 3vw, 1rem);
   }
   .primary-nav .nav-control {
     min-block-size: var(--control-h);
@@ -2580,18 +2648,17 @@ details[open] > summary > .summary-chevron {
     min-block-size: var(--control-h);
   }
 
-  /* Hide breadcrumb on directory list pages so first card top <= 420px (F-18) */
-  .directory-list-page > .breadcrumb {
+  /* Hide breadcrumb & mini-pager on directory list pages so first card top <= 420px */
+  .directory-list-page > .breadcrumb,
+  .status-mini-pager {
     display: none;
   }
-  .directory-list-page > .page-masthead,
-  .directory-list-page > .collection-heading,
-  .directory-list-page > .alumni-page-title {
+  .directory-list-page > .page-masthead {
     padding-block-end: var(--space-3);
     margin-block-end: var(--space-3);
   }
 
-  /* One-line search + 44px filter button; selects & segmented filters collapse into drawer (F-17, F-18) */
+  /* One-line search + 44px filter drawer toggle */
   .editorial-search-icon,
   .editorial-search-bar > .select-wrap {
     display: none;
@@ -2613,6 +2680,8 @@ details[open] > summary > .summary-chevron {
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-3);
+    min-inline-size: 0;
+    max-inline-size: 100%;
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -2621,36 +2690,47 @@ details[open] > summary > .summary-chevron {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
-  /* Segmented filter <= 2 rows via horizontal scroll + 44px touch targets (F-19, F-21) */
+  /* C-1: 2-column non-overflowing segmented grid inside mobile filter drawer */
   .match-scope-bar,
   .project-role-bar,
   .connection-filter-bar {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: var(--space-1);
     margin-block-end: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   .segmented-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .segmented-tabs::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: visible;
   }
   .match-scope-tab,
   .project-role-tab,
   .connection-filter-tab {
     min-block-size: var(--control-h);
-    flex-shrink: 0;
+    min-inline-size: 0;
+    padding: var(--space-1) var(--space-2);
+    white-space: normal;
+    text-align: center;
+    line-height: var(--lh-tight);
   }
 
-  /* Unify all interactive controls & card links to exact 44px height on mobile (F-17, F-19) */
+  /* C-5: Unify all interactive controls & standalone action links to 44px height on mobile */
   .primary,
   .secondary,
   .btn-compact,
+  .text-link,
+  .biz-recent-more,
   .ai-launch,
   .editorial-search-bar,
   .editorial-search-bar input,
@@ -2662,42 +2742,104 @@ details[open] > summary > .summary-chevron {
   .footer-help-link,
   .directory-reset-btn,
   details:not(.nav-menu) > summary,
-  .card-stretch-link {
+  .card-stretch-link,
+  .biz-capability h3 a,
+  .breadcrumb a,
+  .faculty-work h3 a,
+  .catalog-group li a {
     min-block-size: var(--control-h);
+  }
+  input[type="file"]::file-selector-button {
+    block-size: var(--control-h);
   }
   .editorial-search-bar input,
   .editorial-search-bar .primary {
     block-size: var(--control-h);
     min-block-size: var(--control-h);
   }
-  .card-stretch-link {
+  .card-stretch-link,
+  .biz-capability h3 a,
+  .breadcrumb a,
+  .faculty-work h3 a,
+  .catalog-group li a {
     display: inline-flex;
     align-items: center;
   }
 
-  /* Badges move above title so #works title width >= 250px and <= 4 lines (F-01) */
+  /* Compact 1-row sticky search anchor bar on mobile */
+  .search-anchor-label {
+    display: none;
+  }
+  .search-anchor-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .search-anchor-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .search-anchor-btn {
+    flex-shrink: 0;
+  }
+
+  /* C-12: 1-row mobile pagination (Prev | Page x / N | Next) + 2nd-row Jump */
+  .pager-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pager-main-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    inline-size: 100%;
+  }
+  .pager-pages {
+    display: none;
+  }
+  .pager-mobile-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    font-size: var(--meta);
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pager-jump {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
+
+  /* C-12: Keep card -> arrow pinned top-right whether or not badges exist */
   .alumni-entry-heading,
   .compact-row .alumni-entry-heading {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: flex-start;
+  }
+  .alumni-entry-heading:has(.card-badges),
+  .compact-row .alumni-entry-heading:has(.card-badges) {
+    flex-wrap: wrap;
+  }
+  .card-head-end {
+    align-self: flex-start;
+    min-block-size: var(--control-h);
+    align-items: center;
   }
   .card-head-end:has(.card-badges) {
     order: -1;
     flex-basis: 100%;
     inline-size: 100%;
     min-inline-size: 0;
+    min-block-size: 0;
     justify-content: space-between;
   }
-  .card-badges {
-    order: -1;
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
   .card-head-end:has(.card-badges) > .card-badges {
-    order: 0;
     flex: 1 1 auto;
     min-inline-size: 0;
-    flex-basis: auto;
+    justify-content: flex-start;
   }
   .match-kind-badge {
     white-space: normal;
@@ -2714,6 +2856,12 @@ details[open] > summary > .summary-chevron {
     flex-direction: row;
   }
 
+  /* Single-column card grid at <=42em (768px = 48em stays 2 columns) */
+  .editorial-card-grid,
+  .alumni-directory,
+  .collection-list,
+  .local-home-links,
+  .collection-main-links,
   .local-home-actions {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2739,7 +2887,6 @@ details[open] > summary > .summary-chevron {
     padding: var(--space-4);
   }
 
-  /* Symmetrical 2-column dialog buttons on mobile (F-44) */
   .dialog-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2750,25 +2897,13 @@ details[open] > summary > .summary-chevron {
   }
 }
 
-/* Single-column card grid threshold at 40em (640px) so 768px stays 2 columns (F-21) */
-@media (max-width: 40em) {
-  .editorial-card-grid,
-  .alumni-directory,
-  .collection-list,
-  .local-home-links,
-  .collection-main-links {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* High Contrast / Forced Colors Mode (F-45) */
 @media (forced-colors: active) {
   .primary,
   .secondary,
   .editorial-card,
   .compact-list,
-  .status-badge,
-  .topic-tag,
+  .biz-status-badge,
   .research-tag {
     border: 1px solid ButtonText;
   }
@@ -2790,21 +2925,22 @@ details[open] > summary > .summary-chevron {
   html {
     scroll-behavior: auto;
   }
-  /* [2-3/4] Reason: WCAG reduced-motion override across all component animations and transitions */
   *, *::before, *::after {
+    /* [2/4] Reason: WCAG reduced-motion override across all component animations */
     animation-duration: 0.01ms !important;
+    /* [3/4] Reason: WCAG reduced-motion override across all component transitions */
     transition-duration: 0.01ms !important;
   }
 }
 
 /* Print Styles */
 @media print {
-  /* [4/4] Reason: Suppress interactive shell chrome when printing */
   .site-header,
   .site-footer,
   .ai-window,
   .ai-launch,
   .skip-link {
+    /* [4/4] Reason: Suppress interactive shell chrome when printing */
     display: none !important;
   }
   .page-width {

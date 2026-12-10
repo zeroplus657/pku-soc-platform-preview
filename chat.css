@@ -55,9 +55,10 @@ body.ai-open > .ai-launch {
 
 .ai-heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-block-start: 3px solid var(--red);
   border-block-end: 1px solid var(--line);
@@ -65,9 +66,16 @@ body.ai-open > .ai-launch {
   flex-shrink: 0;
 }
 
-.ai-heading > div {
-  margin-inline-end: auto;
+.ai-heading > div:first-child {
+  flex: 1 1 auto;
   min-inline-size: 0;
+}
+
+.ai-heading-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .ai-heading h2 {
@@ -359,10 +367,6 @@ body.ai-open > .ai-launch {
   inline-size: 100%;
   min-block-size: 4.5rem;
   max-block-size: 20dvh;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--paper);
-  color: var(--ink);
   font-size: var(--body);
   line-height: var(--lh-copy);
 }
@@ -436,11 +440,7 @@ body.ai-open > .ai-launch {
 }
 
 @media (hover: hover) {
-  .ai-launch:hover {
-    background: var(--surface);
-    border-color: var(--ink-secondary);
-    color: var(--ink);
-  }
+  .ai-launch:hover,
   .ai-close-btn:hover,
   .ai-attach:hover {
     background: var(--surface);
@@ -458,6 +458,10 @@ body.ai-open > .ai-launch {
     border: 0;
     border-radius: 0;
   }
+  /* Hide meaningless expand button when assistant is already fullscreen on mobile */
+  #ai-expand-btn {
+    display: none;
+  }
   .ai-toolbar select,
   .ai-attach {
     block-size: var(--control-h);
@@ -469,6 +473,7 @@ body.ai-open > .ai-launch {
   }
 }
 
+/* Purpose: Vertical height safeguard for short landscape screens (<640px tall) so composer stays reachable */
 @media (max-height: 40em) {
   .ai-window {
     display: block;

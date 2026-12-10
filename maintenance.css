@@ -4,14 +4,6 @@
   padding-block-end: var(--space-12);
 }
 
-.dm-lead {
-  font-size: var(--body);
-  line-height: var(--lh-copy);
-  color: var(--muted);
-  max-inline-size: 42em;
-  margin-block: 0 var(--space-4);
-}
-
 .dm-nav {
   display: flex;
   flex-wrap: wrap;
@@ -35,11 +27,6 @@
   font-weight: 600;
   color: var(--ink-secondary);
   text-decoration: none;
-}
-
-.dm-nav [aria-current="page"] {
-  color: var(--red);
-  border-block-end-color: var(--red);
 }
 
 .dm-section {

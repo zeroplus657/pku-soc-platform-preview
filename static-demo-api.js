@@ -117,6 +117,12 @@
   { _id: 'works:113', _row: 113, _sheet: '成果总表（演示）', _project_role: '参与人', values: { '教师': '周清晏', '官网人员分类': '专任教师', '成果类型': '科研项目', '年份': '2023', '时间原文/起止': '2023—2026', '题名/项目/任职机构': '数字时代基层社会协同治理的比较研究（演示样例）', '刊物/出版社/项目来源/颁奖机构': '国家社会科学基金重点项目（样例）', '作者/项目角色/任职职务': '主要参与人', '成果形式/类别': '纵向课题', '卷期页码/批准号': 'DEMO-23ASH001', '发表或出版状态': '在研' } },
   { _id: 'works:114', _row: 114, _sheet: '成果总表（演示）', values: { '教师': '沈知行', '官网人员分类': '专任教师', '成果类型': '序言', '年份': '2024', '时间原文/起止': '2024', '题名/项目/任职机构': '《社会调查方法导论（演示译著）》中文版序言', '刊物/出版社/项目来源/颁奖机构': '燕园学术出版社（虚构）', '作者/项目角色/任职职务': '沈知行 撰序', '成果形式/类别': '序言（单列，不计入著作统计）', '卷期页码/批准号': 'ISBN 978-7-0000-0114-7', '发表或出版状态': '已出版' } },
  ];
+ for (const w of WORKS) {
+  const cat = w.values['成果类型'] || '';
+  const tr = String(w.values['时间原文/起止'] || '').trim();
+  const yr = String(w.values['年份'] || '').trim();
+  w._display_time = (cat === '科研项目' || cat === '社会任职') ? (tr.replace(/[—–－\-~～至到]+\s*$/, '—至今') || yr) : (yr || tr);
+ }
 
  const ALUMNI = [
   { _id: 'alumni:2', _row: 2, _sheet: '学术界系友（演示）', _person_id: 'DEMO-PER-301', _py: 'lujinghe', _research_tags: ['组织社会学', '基层治理', '制度变迁'], values: { '姓名': '陆景和', '职业': '高校教师（兼研究院所）', '任职单位': '华东人文大学社会学院（虚构）', '职称职务': '教授、社会学系副主任', '北大就读经历': '2007—2011 本科；2011—2016 博士', '各学历毕业年份': '本科：2011；博士：2016', '导师': '博士：林致远', '专业领域': '组织社会学、基层治理与制度变迁', '社会兼职': '华东社会学会理事（虚构）', '人才头衔': '省级青年学者计划（样例）', '与北大交流': '2024年返校作青年学者论坛主题报告（样例）' } },
@@ -372,8 +378,12 @@
   const role = PROJECT_ROLE_GROUPS.includes(roleParam) ? roleParam : 'all';
   const connParam = (params.get('connection') || 'all').trim();
   const connection = EXPERT_CONNECTION_GROUPS.includes(connParam) ? connParam : 'all';
-  const page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
-  const pageSize = Math.min(50, Math.max(1, parseInt(params.get('page_size') || '20', 10) || 20));
+  const rawPage = params.get('page');
+  const page = rawPage === null || rawPage === '' ? 1 : Number(rawPage);
+  if (!Number.isInteger(page) || page < 1) return errJson('参数 page 须为不小于 1 的整数', 400);
+  const rawPageSize = params.get('page_size');
+  const pageSize = rawPageSize === null || rawPageSize === '' ? 20 : Number(rawPageSize);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) return errJson('参数 page_size 须为 1 至 50 之间的整数', 400);
 
   let categories = [];
   if (db === 'alumni') {

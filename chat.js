@@ -1,7 +1,9 @@
 'use strict';
 /* Same-origin conversational UI. No external SDK, analytics, iframe, or persistent browser storage. */
 const InternalAssistant=(()=>{
- const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const L=()=>typeof LocalDataPlatform!=='undefined'?LocalDataPlatform:null;
+ const esc=v=>L().esc(v);
+ const friendlyError=err=>L()?.friendlyError?L().friendlyError(err):String(err?.message??err??'工作窗口操作未完成');
  const labels={faculty:'系内教师',works:'学术成果',alumni:'系友资料',experts:'外审专家','user-template':'本任务模板'};
  const svg={
   chevronRight:'<svg class="summary-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>',
@@ -22,7 +24,14 @@ const InternalAssistant=(()=>{
   if(!r.ok)throw Error(d.error||'工作窗口读取失败');
   return d;
  }
- function message(text){const el=$('ai-notice');if(el){el.textContent=text;el.hidden=!text;}}
+ function message(text){
+  const el=$('ai-notice');
+  if(el){
+   const shown=text?friendlyError(text):'';
+   el.textContent=shown;
+   el.hidden=!shown;
+  }
+ }
  function connected(){return connection?.configured;}
  function setBtnBusy(btn,isBusy,label='正在提交…'){
   if(!btn)return;
@@ -91,7 +100,13 @@ const InternalAssistant=(()=>{
   document.body.classList.add('ai-open');
   document.body.classList.toggle('ai-workbench',/^#business\/(?!update)/.test(location.hash));
   $('ai-window').hidden=false;
-  $('ai-launch').setAttribute?.('aria-expanded','true');
+  const launch=$('ai-launch');
+  if(launch){
+   launch.setAttribute?.('aria-expanded','true');
+   launch.setAttribute?.('aria-hidden','true');
+   launch.tabIndex=-1;
+   launch.hidden=true;
+  }
   try{
    connection=await api('status');
    const catalog=await LocalDataPlatform.api('catalog');
@@ -101,7 +116,7 @@ const InternalAssistant=(()=>{
    await sessions();
    schedule();
    $('ai-window').focus?.();
-  }catch(e){message(e.message);}
+  }catch(e){message(e);}
  }
  function hide(){
   open=false;
@@ -109,8 +124,15 @@ const InternalAssistant=(()=>{
   clearTimeout(timer);
   epoch++;
   $('ai-window').hidden=true;
-  $('ai-launch').setAttribute?.('aria-expanded','false');
-  $('ai-launch').focus?.();
+  const launch=$('ai-launch');
+  if(launch){
+   launch.hidden=false;
+   launch.tabIndex=0;
+   launch.removeAttribute?.('tabindex');
+   launch.removeAttribute?.('aria-hidden');
+   launch.setAttribute?.('aria-expanded','false');
+   launch.focus?.();
+  }
  }
  function schedule(){
   clearTimeout(timer);
@@ -124,12 +146,12 @@ const InternalAssistant=(()=>{
     draw();
     if(typeof BusinessWorkbench!=='undefined')await BusinessWorkbench.syncFromChat?.(session.task_id);
     schedule();
-   }catch(e){message(e.message);}
+   }catch(e){message(e);}
   },1200);
  }
  async function upload(){
   const out=[];
-  if(files.length>6||files.some(f=>f.size>6*1024*1024)||files.reduce((n,f)=>n+f.size,0)>12*1024*1024)throw Error('附件最多6份，单份6MB，合计12MB');
+  if(files.length>6||files.some(f=>f.size>6*1024*1024)||files.reduce((n,f)=>n+f.size,0)>12*1024*1024)throw Error('附件最多 6 份，单份 6 MB，合计 12 MB');
   for(const f of files){
    const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(Error('附件读取失败'));r.readAsDataURL(f);});
    out.push({name:f.name,base64});
@@ -157,7 +179,7 @@ const InternalAssistant=(()=>{
    schedule();
   }catch(e){
    setBtnBusy($('ai-send'),false);
-   message(e.message);
+   message(e);
   }finally{
    busy=false;
    $('ai-send').disabled=session?.state==='running'||session?.pending;
@@ -239,8 +261,9 @@ const InternalAssistant=(()=>{
      draw();
      if(typeof BusinessWorkbench!=='undefined')await BusinessWorkbench.refreshConnection?.();
     }catch(err){
-     if(statusLine){statusLine.className='settings-status-line is-error';statusLine.textContent=err.message;}
-     message(err.message);
+     const errMsg=friendlyError(err);
+     if(statusLine){statusLine.className='settings-status-line is-error';statusLine.textContent=errMsg;}
+     message(errMsg);
     }finally{if(b.isConnected!==false)setBtnBusy(b,false);}
     return;
    }
@@ -256,7 +279,7 @@ const InternalAssistant=(()=>{
      draw();
      if(typeof BusinessWorkbench!=='undefined')await BusinessWorkbench.refreshConnection?.();
     }catch(err){
-     if(statusLine){statusLine.className='settings-status-line is-error';statusLine.textContent=err.message;}
+     if(statusLine){statusLine.className='settings-status-line is-error';statusLine.textContent=friendlyError(err);}
     }finally{setBtnBusy(b,false);}
     return;
    }
@@ -281,7 +304,7 @@ const InternalAssistant=(()=>{
    if(a==='admin-nav'){e.preventDefault?.();$('dialog').close?.();if(b.dataset.route)location.hash=b.dataset.route;return;}
    if(a==='preview-link'){if(!expanded)hide();return;}
   }catch(err){
-   message(err.message);
+   message(err);
    if(b.isConnected!==false)setBtnBusy(b,false);
   }
  });
@@ -294,7 +317,7 @@ const InternalAssistant=(()=>{
  document.addEventListener('change',async e=>{
   if(e.target?.id==='ai-provider'){syncProviderPanels(e.target.value);return;}
   if(e.target?.id==='ai-files'){files=[...e.target.files];$('ai-attachments').innerHTML=files.map(f=>`<span>${esc(f.name)}</span>`).join('');}
-  if(e.target?.id==='ai-sessions'){try{draft='';files=[];session=e.target.value?await api('sessions/'+e.target.value):null;draw();schedule();}catch(err){message(err.message);}}
+  if(e.target?.id==='ai-sessions'){try{draft='';files=[];session=e.target.value?await api('sessions/'+e.target.value):null;draw();schedule();}catch(err){message(err);}}
  });
  document.addEventListener('keydown',e=>{
   if(open&&e.key==='Escape'&&!$('dialog').open){hide();return;}
@@ -319,7 +342,7 @@ const InternalAssistant=(()=>{
   pane.setAttribute('role','dialog');
   pane.setAttribute('aria-modal','false');
   pane.setAttribute('aria-labelledby','ai-title');
-  pane.innerHTML=`<header class="ai-heading"><div><h2 id="ai-title">办理助手</h2><p id="ai-model">模型待配置</p></div><button type="button" class="secondary btn-compact" data-ai="settings" aria-label="模型连接设置">连接设置</button><button type="button" id="ai-expand-btn" class="secondary btn-compact" data-ai="expand" aria-label="展开或收起工作窗口">展开</button><button type="button" class="ai-close-btn" data-ai="close" aria-label="关闭工作窗口">${svg.close}</button></header><div class="ai-toolbar">${selectWrap('<select id="ai-sessions" aria-label="选择本次服务的对话"><option value="">新对话</option></select>')}<button type="button" id="ai-new" class="secondary btn-compact" data-ai="new">新建对话</button><button type="button" id="ai-link" class="secondary btn-compact" data-ai="link">关联当前任务</button></div><div id="ai-context-host"></div><div id="ai-transcript" class="ai-transcript" aria-label="连续对话"><div id="ai-thread"></div><div id="ai-progress" class="ai-progress" role="status" hidden></div></div><p id="ai-notice" class="ai-notice" role="alert" hidden></p><div class="ai-composer"><label for="ai-message" class="ai-sr">输入要求或补充问题</label><textarea id="ai-message" rows="3" maxlength="18000" placeholder="提出要求、追问或补充材料；⌘ / Ctrl + Enter 发送"></textarea><div id="ai-attachments" class="ai-attachments"></div><div class="ai-compose-tools"><label class="ai-attach"><span>添加模板</span><input id="ai-files" type="file" multiple accept=".docx,.xlsx,.pdf,.txt,.md,.csv,.json"></label><button type="button" class="text-link" data-ai="refresh">刷新连接</button><div class="ai-compose-submit"><button type="button" id="ai-send" class="primary" data-ai="send">保存待处理内容</button><button type="button" id="ai-retry" class="secondary" data-ai="retry" hidden>处理待发送内容</button></div></div><p class="ai-meta">正式档案只读 · 对话与附件保存到本机 · 云端任务另行确认发送范围</p></div>`;
+  pane.innerHTML=`<header class="ai-heading"><div><h2 id="ai-title">办理助手</h2><p id="ai-model">模型待配置</p></div><div class="ai-heading-actions"><button type="button" class="secondary btn-compact" data-ai="settings" aria-label="模型连接设置">连接设置</button><button type="button" id="ai-expand-btn" class="secondary btn-compact" data-ai="expand" aria-label="展开或收起工作窗口">展开</button><button type="button" class="ai-close-btn" data-ai="close" aria-label="关闭工作窗口">${svg.close}</button></div></header><div class="ai-toolbar">${selectWrap('<select id="ai-sessions" aria-label="选择本次服务的对话"><option value="">新对话</option></select>')}<button type="button" id="ai-new" class="secondary btn-compact" data-ai="new">新建对话</button><button type="button" id="ai-link" class="secondary btn-compact" data-ai="link">关联当前任务</button></div><div id="ai-context-host"></div><div id="ai-transcript" class="ai-transcript" aria-label="连续对话"><div id="ai-thread"></div><div id="ai-progress" class="ai-progress" role="status" hidden></div></div><p id="ai-notice" class="ai-notice" role="alert" hidden></p><div class="ai-composer"><label for="ai-message" class="ai-sr">输入要求或补充问题</label><textarea id="ai-message" rows="3" maxlength="18000" placeholder="提出要求、追问或补充材料；⌘ / Ctrl + Enter 发送"></textarea><div id="ai-attachments" class="ai-attachments"></div><div class="ai-compose-tools"><label class="ai-attach"><span>添加模板</span><input id="ai-files" type="file" multiple accept=".docx,.xlsx,.pdf,.txt,.md,.csv,.json"></label><button type="button" class="text-link" data-ai="refresh">刷新连接</button><div class="ai-compose-submit"><button type="button" id="ai-send" class="primary" data-ai="send">保存待处理内容</button><button type="button" id="ai-retry" class="secondary" data-ai="retry" hidden>处理待发送内容</button></div></div><p class="ai-meta">正式档案只读 · 对话与附件保存到本机 · 云端任务另行确认发送范围</p></div>`;
   document.body.append(pane);
  }
 
