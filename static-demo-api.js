@@ -371,7 +371,7 @@
   const connParam = (params.get('connection') || 'all').trim();
   const connection = EXPERT_CONNECTION_GROUPS.includes(connParam) ? connParam : 'all';
   const page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
-  const pageSize = 20;
+  const pageSize = Math.min(50, Math.max(1, parseInt(params.get('page_size') || '20', 10) || 20));
 
   let categories = [];
   if (db === 'alumni') {
@@ -385,7 +385,11 @@
    const present = new Set(entry.rows.map(r => r._title_group || classifyExpertTitle(r.values['职称类别'])));
    categories = EXPERT_TITLE_GROUPS.filter(g => present.has(g));
   } else if (db === 'benchmarks') {
-   categories = [...new Set(entry.rows.map(r => r.values['准入类别']).filter(Boolean))];
+   const tags = [];
+   for (const r of entry.rows) {
+    for (const t of (r._research_tags || [])) { if (t && !tags.includes(t)) tags.push(t); }
+   }
+   categories = tags;
   }
 
   let filtered = entry.rows.map(r => ({ ...r }));
@@ -395,7 +399,7 @@
     if (db === 'works') return r.values['成果类型'] === category;
     if (db === 'faculty') return r.values['官网人员分类'] === category;
     if (db === 'experts') return (r._title_group || classifyExpertTitle(r.values['职称类别'])) === category;
-    if (db === 'benchmarks') return r.values['准入类别'] === category;
+    if (db === 'benchmarks') return Array.isArray(r._research_tags) && r._research_tags.includes(category);
     return true;
    });
   }

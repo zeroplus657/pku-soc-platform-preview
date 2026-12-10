@@ -1,24 +1,22 @@
 .static-demo-banner{
- background:#f6f1e8;
- border-bottom:1px solid #e2d8c7;
- color:#5b4b3e;
- font-size:13px;
+ background:var(--surface);
+ border-bottom:1px solid var(--line);
+ color:var(--ink-secondary);
+ font-size:var(--meta);
  line-height:1.5;
- padding:7px 16px;
+ padding:var(--space-2) var(--space-4);
  text-align:center;
 }
 .static-demo-pill{
  display:inline-block;
- background:#94070a;
- color:#fff;
- font-size:11px;
+ background:var(--red);
+ color:var(--on-primary);
+ font-size:var(--meta);
  font-weight:600;
- letter-spacing:.04em;
- padding:1px 7px;
- border-radius:2px;
- margin-right:8px;
- vertical-align:1px;
+ padding:0 var(--space-2);
+ border-radius:var(--radius);
+ margin-right:var(--space-2);
 }
-@media (max-width:640px){
- .static-demo-banner{font-size:12px;text-align:left;padding:7px 12px;}
+@media (max-width:42em){
+ .static-demo-banner{text-align:left;padding:var(--space-2) var(--space-3);}
 }
